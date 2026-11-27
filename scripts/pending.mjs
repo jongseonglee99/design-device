@@ -97,7 +97,7 @@ const briefs = existsSync(decisionsDir) ? readdirSync(decisionsDir).filter((f) =
   .map((f) => ({ file: `harness/decisions/${f}`, url: published[`harness/decisions/${f}`] ?? null })) : [];
 const unpublished = [...probes.filter((p) => !p.url).map((p) => p.file), ...briefs.filter((b) => !b.url).map((b) => b.file)];
 
-const repos = REPOS.map((r) => ({ name: r.name, waiting: ledgerPending(r.ledger), week: weekWork(r) }));
+const repos = REPOS.map((r) => ({ name: r.name, present: existsSync(dirname(dirname(r.ledger))), waiting: ledgerPending(r.ledger), week: weekWork(r) }));
 const report = { at: new Date().toISOString(), approvals, probes, unpublished, repos };
 
 if (args.includes('--json')) { process.stdout.write(JSON.stringify(report, null, 2) + '\n'); process.exitCode = 0; }
@@ -118,6 +118,7 @@ else if (args.includes('--summary')) {
   if (unpublished.length) { console.log(`\n■ 게시 안 된 판정 페이지 ${unpublished.length}개 — Artifact 로 게시하고 harness/published.json 에 링크를 적는다`); for (const f of unpublished) console.log(`  ${f}`); }
   console.log('\n■ 시안 판정 대기 (대상 레포 원장)');
   for (const r of repos) {
+    if (r.waiting === null && !r.present) { console.log(`  ${r.name} — ⚠️ 레포가 이 맥에 없다 · 판정 여부 **미측정** (원장을 볼 수 없다 — 0건이 아니다)`); continue; }
     if (r.waiting === null) { console.log(`  ${r.name} — 판정 원장이 아직 없다 (이 레포에서 장치로 시안을 고른 적이 없다)`); continue; }
     if (!r.waiting.length) { console.log(`  ${r.name} — 없음`); continue; }
     const oldest = r.waiting.reduce((a, b) => (a.date < b.date ? a : b));

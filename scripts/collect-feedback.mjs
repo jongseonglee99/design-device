@@ -135,7 +135,8 @@ for (const n of targetScreens) {
 // **고정 변수(시각 체계)가 틀려 있었다.** 그 축을 먼저 정하는 라운드가 생겼다 (steps/C-wireframe.md 「C-2 전」).
 // 「개념」 은 승인 `#48 B` (2026-10-12) — consumer·marketing·graphic 은 개념 라운드가 먼저다
 // 「합성」 은 승인 `#49 A` (2026-10-13) — 고른 안에 다른 안의 장점을 합치는 2라운드
-const STRUCT_AXES = ['개념', '합성', '시각 체계', '골격', '정보 구조', '밀도 체계'];
+// 「뼈대」 는 2026-11-27 — 우선순위가 다른 뼈대 두세 안 중에서 고르는 라운드 (steps/C-wireframe.md C-1)
+const STRUCT_AXES = ['개념', '합성', '뼈대', '시각 체계', '골격', '정보 구조', '밀도 체계'];
 const picks = [];
 const fields = [];
 const pickPath = join(REPO, 'docs', 'design-ledger.md');
@@ -211,7 +212,7 @@ if (existsSync(pickPath)) {
     // 「라운드 | ① 생성 / ② 합성 / ③ 정제」를 썼다. 틀(templates/DESIGN-LEDGER)이 라운드를 따라가지 못한 것이다.
     // 생성 라운드는 개념이 다른 셋이므로 「개념」, 정제는 축 하나를 확정하는 판정이므로 「정제」로 둔다.
     const roundCell = row['라운드'] ?? '';
-    const axisCell = row['구조 축'] ?? (/생성/.test(roundCell) ? '개념' : /합성/.test(roundCell) ? '합성' : /정제/.test(roundCell) ? '정제' : '');
+    const axisCell = row['구조 축'] ?? (/뼈대/.test(roundCell) ? '뼈대' : /생성/.test(roundCell) ? '개념' : /합성/.test(roundCell) ? '합성' : /정제/.test(roundCell) ? '정제' : '');
     // 괄호 안은 설명이다 — 「시각 체계 (3라운드 정제 — B 구조 고정)」 는 시각 체계 하나다 (Seemilar 실측, 2026-10-30)
     const named = [...STRUCT_AXES, '정제'].filter((a) => axisCell.replace(/\([^)]*\)/g, '').includes(a));
     // ★ #49 이후 축 문제는 **보류(△)지 무효가 아니다** (2026-10-13) — 생성·합성 라운드의 판정은 측정이 아니라 방향 데이터다.
