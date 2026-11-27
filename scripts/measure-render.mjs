@@ -28,6 +28,9 @@
 //   --stress          **곤란한 내용으로 바꿔 넣고 다시 잰다** (승인 `#65 C`) — 금액·개수는 10억 단위로, 표·목록 속 짧은 이름은
 //                    긴 한글 복합명사로. 그 뒤 ㉤ 와 넘침이 그대로 판정한다(❌). 말줄임을 해 둔 칸은 잘림으로 세지 않는다.
 //                    고정 문구라 바뀔 일이 없는 곳은 `data-stress-ignore` 를 단다
+//   --cold            **처음 여는 순간을 띄워 본다** (승인 `#76 A`, 2026-11-27) — 글꼴이 아직 안 온 화면과 이미지가 안 온 화면을
+//                    한 번씩 더 띄워, 다 불러온 화면과 견줘 버튼과 제목이 8px 넘게 밀리는 곳을 ⚠️ 로 표시한다.
+//                    화면 설계서의 "오류" 상태(서버 실패)와 다른 것이다. 자리를 잡아 두지 않은 그림과 폭이 다른 대체 글꼴이 걸린다
 //   --shots <폴더>    폭마다 스크린숏을 남긴다 — 기계가 못 보는 어긋남은 **눈으로** 본다(D 단계가 열게 한다)
 //                    (2026-10-12 — 불변항 Ⅰ-1 이 이미 「비텍스트 UI 요소 3:1」 을 요구하는데 재지 않았다)
 // `axe`·키보드·포커스트랩은 넣지 않았다 — 우리 축이 아니고, 게이트를 한 번에 늘리면
@@ -66,6 +69,7 @@ const flag = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] 
 const asJson = argv.includes('--json');
 const shotsDir = flag('--shots') ? resolve(flag('--shots')) : null;
 const stress = argv.includes('--stress');
+const cold = argv.includes('--cold');
 if (shotsDir) { const { mkdirSync } = await import('node:fs'); mkdirSync(shotsDir, { recursive: true }); }
 const target = resolve(flag('--target', process.cwd()));
 // ★ **측정 폭은 제품이 정한다** (2026-10-12 수정 — 실측 오탐 2건).
@@ -839,6 +843,12 @@ const results = [];
 const empties = [];      // 렌더가 비어 있던 (파일, 테마)
 let measuredCount = 0;   // 실제로 잰 텍스트 요소 수
 const ranks = [];        // IA6 — 파일마다 한 줄
+const colds = [];        // --cold 로 찾은 밀림 — ⚠️ (exit 에 넣지 않는다)
+let coldRan = 0;         // --cold 로 띄워 본 장면 수
+// 누를 것과 제목의 세로 자리. 같은 문서를 다시 띄우므로 순서로 짝짓는다
+const POS_AUDIT = `(() => [...document.querySelectorAll('h1,h2,h3,button,a,[role=button],[data-rank],input,select,textarea')]
+  .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).slice(0, 300)
+  .map((e) => ({ t: (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().replace(/\\s+/g, ' ').slice(0, 24), tag: e.tagName.toLowerCase(), y: Math.round(e.getBoundingClientRect().top + scrollY) })))()`;
 const shots = [];        // --shots 로 남긴 스크린숏
 const frames = [];       // ㉥ 뼈대 — ⚠️ (exit 에 넣지 않는다)
 let stressed = 0;        // --stress 로 바꿔 넣은 글자 수
@@ -934,6 +944,30 @@ try {
         await page.screenshot({ path: join(shotsDir, nm), fullPage: true });
         shots.push(join(shotsDir, nm));
       }
+      if (cold && width === widths[0]) {
+        // 다 불러온 화면의 자리를 기준으로, 글꼴만 막은 화면과 이미지만 막은 화면을 따로 띄워 견준다
+        const basePos = await page.evaluate(POS_AUDIT);
+        for (const [scene, types, label] of [['font', ['font'], '글꼴이 오기 전'], ['image', ['image'], '이미지가 안 올 때']]) {
+          const c2 = await browser.newContext({ viewport: { width, height: 800 } });
+          const p2 = await c2.newPage();
+          let blocked = 0;
+          await p2.route('**/*', (route) => { if (types.includes(route.request().resourceType())) { blocked++; return route.abort(); } return route.continue(); });
+          if (injectSrc) await p2.addInitScript({ content: injectSrc });
+          try {
+            await p2.goto(url, { waitUntil: 'load' });
+            await p2.waitForTimeout(400);
+            await p2.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+            const pos = await p2.evaluate(POS_AUDIT);
+            coldRan++;
+            if (blocked && pos.length === basePos.length) {
+              const moved = pos.map((q, i) => ({ ...q, dy: q.y - basePos[i].y })).filter((q) => Math.abs(q.dy) > 8).sort((a, b) => Math.abs(b.dy) - Math.abs(a.dy));
+              if (moved.length) colds.push({ scene, label, file: rel, width, blocked, count: moved.length, worst: moved.slice(0, 3).map((q) => `${q.tag} "${q.t}" ${q.dy > 0 ? '아래로' : '위로'} ${Math.abs(q.dy)}px`) });
+              if (moved.length && shotsDir) { const nm = `${rel.split(/[\\/]/).pop().replace(/[^\w가-힣.-]+/g, '_').replace(/^[._]+/, '').slice(-80) || 'page'}@${width}-${scene}.png`; await p2.screenshot({ path: join(shotsDir, nm), fullPage: true }); shots.push(join(shotsDir, nm)); }
+            }
+          } catch { /* 이 장면을 띄우지 못하면 넘긴다. 재지 못한 것으로 남는다 */ }
+          await c2.close();
+        }
+      }
       if (stress) {
         const n = await page.evaluate(STRESS_SUBST);
         stressed += n;
@@ -984,6 +1018,7 @@ if (asJson) {
     via: found.from, files: targetsList.length, inject: injectName,
     textElementsMeasured: measuredCount,
     widths: widthsInfo, ranks, shots, frames, stress: stress ? { replaced: stressed } : undefined,
+    cold: cold ? { scenes: coldRan, shifts: colds } : undefined,
     empties, findings: uniq,
   }, null, 2));
   process.exit(uniq.length ? 1 : (nothingMeasured && process.env.DESIGN_REQUIRE_BROWSER === '1' ? 1 : 0));
@@ -1029,6 +1064,13 @@ for (const f of frames) {
   console.log(`     ← ${f.by}`);
 }
 if (frames.length) console.log('     → 늘 비는 칸은 빼거나 채우고, 시작선은 위아래 블록의 글자 시작을 맞춘다. 의도한 것이면 이유를 남긴다');
+for (const c of colds) {
+  console.log(`\n⚠️  [처음 여는 순간 · ${c.label}] 누를 것과 제목 ${c.count}개가 밀린다  ${c.width}px`);
+  console.log(`     ${c.file}`);
+  for (const w of c.worst) console.log(`     ← ${w}`);
+}
+if (colds.length) console.log('     → 그림에는 가로세로 비를 정해 자리를 잡아 두고, 대체 글꼴은 폭이 비슷한 것으로 고른다. 눌러야 할 버튼이 손 밑에서 움직이지 않게 한다');
+if (cold) console.log(`\n·  [처음 여는 순간] 글꼴과 이미지를 막은 장면 ${coldRan}개를 폭 ${widths[0]}px 에서 띄워 다 불러온 화면과 견줬다${coldRan ? '' : ' (띄우지 못했다)'}${colds.length ? '' : coldRan ? '. 밀리는 곳 없음(막을 글꼴이나 이미지가 없던 화면은 견줄 것이 없다)' : ''}`);
 if (stress) console.log(`\n·  [곤란한 내용] 글자 ${stressed}곳을 바꿔 넣고 폭 ${widths.join('·')}px 에서 다시 쟀다${stressed ? '' : ' — 바꿀 데이터가 없었다(금액·개수·표·목록 속 이름)'}`);
 if (shots.length) {
   console.log(`\n📷 스크린숏 ${shots.length}장 — ${shotsDir}`);

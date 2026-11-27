@@ -112,6 +112,15 @@ function check(file) {
   const S = SCHEMAS[kind.family];
   for (const k of S.sections) if (!(k in sec)) errs.push(`${k} 절이 없다 (${S.label} 스키마)`);
   if (sec.L0) for (const [name, re] of S.l0) if (!re.test(sec.L0)) errs.push(`L0 에 ${name} 이 없다 (${S.label} 스키마)`);
+  // 승인 #87 A (2026-11-27) — 바깥 저장소의 파일을 근거로 쓰면 어느 판을 봤는지 적는다(태그나 커밋).
+  // 11-02 관측은 경로와 크기만 적었고, 상대가 다음 날 새 판에서 그 파일을 빼자 "사라졌다" 고 잘못 적혔다. 옛 판 표시에는 그대로 있었다.
+  // 이 규칙 전에 쓴 관측은 소급하지 않는다(파일 이름의 날짜로 가른다).
+  const dated = (basename(file).match(/^(\d{4}-\d{2}-\d{2})/) ?? [])[1];
+  if (dated && dated >= '2026-11-27' && /raw\.githubusercontent\.com|github\.com\/[\w.-]+\/[\w.-]+\/(?:blob|tree)\//.test(t)) {
+    const pinned = /(?:본\s*판|판\s*번호|pin|고정|태그|tag|커밋|commit)\s*[:：]\s*`?[\w.\/-]{3,}/i.test(t)
+      || /raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/(?:v?\d+\.\d+[\w.-]*|[0-9a-f]{7,40})\//.test(t);
+    if (!pinned) errs.push('바깥 저장소의 파일을 근거로 썼는데 어느 판을 봤는지 없다 — "본 판: <태그나 커밋>" 을 적는다 (승인 #87). 상대가 지워도 그 판은 다시 받아 볼 수 있다');
+  }
 
   // 구술은 verified 가 될 수 없으므로 자기 지위를 밝혀야 한다 —
   // 밝히지 않으면 단일 출처 구술이 규칙으로 오인될 수 있다.

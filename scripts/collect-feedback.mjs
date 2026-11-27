@@ -31,7 +31,8 @@
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, resolve, basename, dirname } from 'node:path';
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { prdVersion, screenPrdVersion, comparePrd } from './_prd.mjs';
 
 const args = process.argv.slice(2);
@@ -65,6 +66,7 @@ const ledgerPath = join(ROOT, 'products', name, 'feedback-ledger.json');
 const ledger = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')) : { seenDecisions: [], seenCommits: [] };
 ledger.seenPicks ??= [];
 ledger.seenFields ??= [];
+ledger.seenMemos ??= [];
 
 // ─── ① DECISIONS.md 의 새 결정 — 전부. 디자인 어휘가 있는 것만 ★ ───
 const DESIGN_RE = /(디자인|design|UI_GUIDE|토큰|token|globals\.css|design-kit|와이어프레임|색|타이포|그림자|폰트|접근성|대비)/i;
@@ -254,8 +256,43 @@ if (existsSync(pickPath)) {
   }
 }
 
-const report = { repo: name, decisions, commits, drift, copies, stale, prd, picks, fields };
-const pending = decisions.length + commits.length + picks.length + fields.length + copies.length + stale.length;
+// ─── ⑧ 장치 앞으로 남긴 메모 (승인 #82 A, 2026-11-27) ───
+// dogu 세션이 시안 폴더에 "디자인 장치에 넘길 관찰" 을 남겼는데(prototypes/xmas-event/INSIGHTS.md, 11-10) 회수는 판정 기록과 설정만 읽어서
+// 세 주 동안 닿지 않았다. 그 메모에 이벤트 페이지 만드는 법의 핵심이 들어 있었다. 이제 레포 전체에서 찾는다.
+// 찾는 것: 파일 이름이 INSIGHTS 로 시작하는 .md, 또는 첫 다섯 줄에 장치 앞으로 쓴 말이 있는 .md.
+const MEMO_HEAD = /디자인\s*장치에\s*(넘길|남길|전할|제안)|장치에\s*(넘길|남길)\s*(관찰|말|메모)|to\s+(the\s+)?design[- ]device/i;
+const SKIP_DIR = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'coverage', '.vercel', '.turbo']);
+function mdFiles() {
+  const tracked = git('ls-files', '*.md');
+  if (tracked) return tracked.split('\n').filter(Boolean);
+  const out = [];
+  const walk = (dir, depth) => {
+    if (depth > 6) return;
+    let ents = []; try { ents = readdirSync(join(REPO, dir), { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (e.isDirectory()) { if (!SKIP_DIR.has(e.name)) walk(join(dir, e.name), depth + 1); }
+      else if (e.name.endsWith('.md')) out.push(join(dir, e.name));
+    }
+  };
+  walk('', 0);
+  return out;
+}
+const memos = [];
+for (const f of mdFiles()) {
+  const abs = join(REPO, f);
+  let text = ''; try { if (statSync(abs).size > 400_000) continue; text = readFileSync(abs, 'utf8'); } catch { continue; }
+  const byName = /(^|\/)INSIGHTS[^/]*\.md$/i.test(f);
+  const head = text.split('\n').slice(0, 5).join('\n');
+  if (!byName && !MEMO_HEAD.test(head)) continue;
+  const key = `${f}@${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
+  if (ledger.seenMemos.includes(key)) continue;
+  const title = (text.match(/^#\s+(.+)$/m) ?? [, f])[1].trim();
+  const points = text.split('\n').filter((l) => /^\s*(?:[-*]|\d+\.)\s+\S/.test(l)).slice(0, 8).map((l) => l.trim().slice(0, 200));
+  memos.push({ file: f, key, title, lines: text.split('\n').length, points });
+}
+
+const report = { repo: name, decisions, commits, drift, copies, stale, prd, picks, fields, memos };
+const pending = decisions.length + commits.length + picks.length + fields.length + copies.length + stale.length + memos.length;
 // 파이프에서 64KB 를 넘으면 `process.exit` 가 출력을 자른다(gate 에서 겪은 것 — 2026-10-30 회수 JSON 이 잘렸다). 다 쓴 뒤에 끝낸다.
 if (asJson) { process.stdout.write(JSON.stringify(report, null, 2) + '\n', () => process.exit(pending ? 1 : 0)); }
 else {
@@ -301,12 +338,20 @@ if (fields.length) {
     if (r['장치에']) console.log(`     장치에: ${r['장치에']}`);
   }
 }
+if (memos.length) {
+  console.log(`\n── ✉ 장치 앞으로 남긴 메모 ${memos.length}건 — 끝까지 읽는다 ──`);
+  for (const m of memos) {
+    console.log(`  ✉ ${m.file}  (${m.lines}줄)\n     ${m.title}`);
+    for (const pt of m.points) console.log(`     ${pt}`);
+  }
+}
 if (!pending && drift.clean) console.log('\n새 항목 없음.');
 else console.log(`\n확인 후 원장에 기록: node scripts/collect-feedback.mjs ${target} --ack`);
 
 if (args.includes('--ack')) {
   ledger.seenDecisions.push(...decisions.map((d) => d.id));
   ledger.seenCommits.push(...commits.map((c) => c.sha));
+  ledger.seenMemos.push(...memos.map((m) => m.key));   // 내용이 바뀌면 지문이 달라져 다시 올라온다
 
   // ④ 유효한 판정만 층 B 원장에 덧붙인다. 무효(①②③)는 **seen 으로도 기록하지 않는다** —
   // 대상 레포에서 「왜」를 채우면 다음 회수에서 다시 올라와야 한다.

@@ -9,12 +9,14 @@
 node <장치>/scripts/gate.mjs validate-screen docs/screens/
 node <장치>/scripts/gate.mjs slop-scan prototypes --mode <모드>
 node <장치>/scripts/gate.mjs contrast-check prototypes/tokens.css
-node <장치>/scripts/gate.mjs measure-render prototypes --target . --shots .design-device/shots --stress
+node <장치>/scripts/gate.mjs measure-render prototypes --target . --shots .design-device/shots --stress --cold
 ```
 
 `--stress` (승인 `#65 C`) — 다 잰 뒤 금액·개수를 10억 단위로, 표·목록 속 이름을 긴 한글 복합명사로 **바꿔 넣고 한 번 더** 잰다.
 걸리면 ❌ — 말줄임·줄바꿈·접기로 고친다(화면 문서 §3 「곤란한 내용」 에 적은 대로). 바뀔 일 없는 고정 문구에는 `data-stress-ignore`.
 바꿔 넣은 화면도 `-stress.png` 스크린숏으로 남는다.
+`--cold` (승인 `#76 A`, 2026-11-27) — 글꼴이 아직 안 온 화면과 이미지가 안 온 화면을 한 번씩 더 띄워, 다 불러온 화면과 견줘 버튼과 제목이 8px 넘게 밀리는 곳을 ⚠️ 로 표시한다. 막지는 않는다. 그림에 가로세로 비로 자리를 잡아 두고, 대체 글꼴을 폭이 비슷한 것으로 고르면 없어진다. 화면 문서의 "오류" 상태(서버 실패)와는 다른 것이다.
+`slop-scan` 의 새 표시 여섯도 ⚠️ 다(2026-11-27): 높이를 움직이는 접었다 펴는 칸(M5h, 이유를 적으면 통과), 업무 화면의 같은 움직임 도배 넷(M6~M9), 보이는 글자와 읽어 주는 이름이 다른 버튼(A2). 업무 화면의 유리(S2)는 막지 않고, "투명도 줄이기" 설정에 대응하면 표시도 하지 않는다.
 **㉥ 뼈대 ⚠️** (승인 `#64 B`) — 「모든 줄에서 비어 있는 칸」 · 「위아래 덩어리의 왼쪽 시작선 어긋남」 을 보고한다. 막지 않는다 — 고치거나, 의도면 이유를 적는다.
 
 ## ★ 기본 점검 — 사람에게 보이기 전에 **눈으로** 본다 (2026-10-12)

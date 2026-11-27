@@ -31,7 +31,13 @@
   SplitText 는 한글을 음절로 쪼개고 화면 낭독기용 표시를 자동으로 단다(`SplitText.create(el, { type: 'words,chars', mask: 'words', aria: 'auto' })`).
   움직임 줄이기 설정은 `gsap.matchMedia()` 로 나눠 준다 — 라이브러리가 스스로 꺼지지 않는다
 - 축하 canvas-confetti · 숫자 NumberFlow · 벡터 애니메이션 lottie(레포에 애셋이 있을 때)
-- 예제를 그대로 가져와도 되는 곳(MIT 등): transitions.dev 무료분 · Emil Kowalski RECIPES · Motion Primitives · Codrops 2026 MIT 데모
+- 예제를 가져올 수 있는 곳. 곳마다 조건이 다르다(승인 `#73 A`, 2026-11-27. 전에는 넷을 "MIT 등" 한 줄로 묶어 적었다)
+  - transitions.dev 무료분: 만드는 도구만 MIT 이고 효과는 자체 조건이다. 제품 화면에 넣어 출시하는 것은 된다. 출처를 남긴다. 효과를 모음이나 키트로 다시 배포하면 안 된다. 그래서 이 장치의 파일 안에는 그 코드를 넣지 않는다
+  - Motion Primitives: MIT. 출처만 남기면 된다
+  - Emil Kowalski RECIPES: MIT
+  - Codrops 2026 데모: MIT 로 표시된 데모만
+- 가져올 때 지킬 셋: 색과 간격 같은 값은 맨 위 한 곳에 이름을 붙여 두고 쓴다. 이름 앞에 이 제품의 표시를 붙여 다른 코드와 부딪히지 않게 한다. 움직임 줄이기 설정을 켠 사람에게는 움직임을 끈다
+- 참고 둘(막지 않는다, `#75 B`): 단축키로 연 창은 움직임 없이 바로 연다. 같은 도움말은 처음 한 번만 천천히 나타나고 두 번째부터는 바로 뜬다
 
 ## 6. 움직이는 요소에 표시를 단다
 

@@ -233,6 +233,9 @@ sources:
 # ─── 승격 규칙 (harness/weekly-scan.md §3 보강) ────────────────────────────
 promotion:
   min_independent_sources: 2
+  count_by: original_author        # 승인 #72 A (2026-11-27). 레포 주인이 아니라 근거를 낸 사람으로 센다.
+                                  # 자료가 스스로 밝힌 원래 출처("누구의 작업을 정리했다")가 같으면 한 곳이다.
+                                  # W46: 움직임 스킬 하나가 세 사람의 작업을 정리한 것이었고, 그중 한 명을 이미 독립된 한 곳으로 세고 있었다.
   require_verified_source: true   # unbuilt 소스만으로는 절대 승격되지 않는다.
                                   # 독립 2개 중 최소 1개는 verified: true 여야 한다.
                                   # (kind: rendered 인 실사이트 또는 kind: shipped 인 Mobbin)

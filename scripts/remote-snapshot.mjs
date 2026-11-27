@@ -41,6 +41,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // git archive 는 없는 경로가 하나라도 있으면 전체가 실패한다 — 있는 것만 넘긴다
     const have = run(['-C', r.git, 'ls-tree', '--name-only', r.ref]).stdout.split('\n');
     const paths = ['docs', 'design.config.json'].filter((p) => have.includes(p));
+    // 장치 앞으로 남긴 메모도 꺼낸다 (승인 #82 A, 2026-11-27). 이름이 INSIGHTS 로 시작하는 .md, 그리고 앞머리에 장치 앞으로 쓴 말이 있는 .md.
+    // dogu 의 prototypes/xmas-event/INSIGHTS.md 가 docs 밖에 있어서 세 주 동안 닿지 않았다.
+    const all = run(['-C', r.git, 'ls-tree', '-r', '--name-only', r.ref]).stdout.split('\n').filter(Boolean);
+    const memoSet = new Set(all.filter((p) => /(^|\/)INSIGHTS[^/]*\.md$/i.test(p)));
+    const gg = run(['-C', r.git, 'grep', '-n', '-I', '-E', '디자인 ?장치에 (넘길|남길|전할|제안)', r.ref, '--', '*.md']);
+    for (const line of (gg.stdout ?? '').split('\n')) {
+      const m = line.match(/^[^:]+:(.+?\.md):(\d+):/);
+      if (m && +m[2] <= 5) memoSet.add(m[1]);
+    }
+    const memos = [...memoSet].filter((p) => !p.startsWith('docs/'));
+    paths.push(...memos);
+    res.memos = [...memoSet];
     rmSync(r.snap, { recursive: true, force: true }); mkdirSync(r.snap, { recursive: true });
     if (paths.length) {
       const a = run(['-C', r.git, 'archive', r.ref, ...paths], { enc: 'buffer' });

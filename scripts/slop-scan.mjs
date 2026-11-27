@@ -23,7 +23,7 @@ const WEIGHTS = {
   C1: ['warn',  'warn',  'warn',  'warn'],
   C2: ['block', 'warn',  'warn',  'info'],
   C6: ['block', 'warn',  'warn',  'info'],
-  S2: ['block', 'warn',  'warn',  'info'],
+  S2: ['warn',  'warn',  'warn',  'info'],   // tool 도 ⚠️ (승인 #78 A, 2026-11-27) — 통과 조건: 렌더 대비 + 투명도 줄이기 대응
   S4: ['block', 'warn',  'warn',  'info'],
   S3: ['info',  'info',  'info',  null],
   S1: ['warn',  'warn',  'info',  null],
@@ -61,6 +61,14 @@ const WEIGHTS = {
 
   // ─── 2026-10-31 신설 (승인 #59 A) ───
   T8:  ['block', 'block', 'warn',  'warn'],  // vw 전용 글자 크기 — 확대에 반응하지 않는다
+
+  // ─── 2026-11-27 신설 (결정 페이지 W46, W47) ───
+  M5h: ['warn', 'warn',  'warn',  null],     // 접었다 펴는 칸의 높이 전이 — 이유를 적으면 통과 (#83 A)
+  M6:  ['warn', null,    null,    null],     // 뿌연 등장 도배 — 같은 값으로 3곳 이상 (#77 A, 업무 화면만)
+  M7:  ['warn', null,    null,    null],     // 올리면 커짐 도배 — 같은 값으로 3곳 이상
+  M8:  ['warn', null,    null,    null],     // 차례로 등장 도배 — 목록 2개 이상
+  M9:  ['warn', null,    null,    null],     // 일하는 부품(드롭다운, 메뉴, 토글)이 튀며 열림 — 하나라도
+  A2:  ['warn', 'warn',  'warn',  'warn'],   // 보이는 글자가 읽어 주는 이름 안에 없다 (#80 A, WCAG 2.5.3)
 };
 
 // ─── 기계 상한 (승인 #38 D, 2026-10-12) ────────────────────────────────────
@@ -75,6 +83,8 @@ const WEIGHTS = {
 // 각 상한의 근거를 코드에 남긴다 — 근거 없는 상한은 그냥 규칙을 약하게 만든 것이다.
 const MACHINE_CAP = {
   S2:  'warn',  // 기능/장식을 구분하지 못한다 (레지스트리 §읽는 법의 원래 예외)
+  M6:  'warn', M7: 'warn', M8: 'warn', M9: 'warn',  // 개수는 세지만 그 자리가 정당한지는 모른다
+  A2:  'warn',  // 이름표가 동적으로 붙는 경우는 보지 못한다
   C5:  'warn',  // 정규식은 "그라디언트에 연한 색이 둘"까지만 안다
   M2:  'warn',  // 같은 클래스의 반복은 세지만 그것이 전 섹션인지는 모른다
   IA3: 'warn',  // 같은 규칙 + 히어로 선택자로 좁혔지만 '정형'의 증거는 아니다
@@ -250,6 +260,7 @@ function collect(root) {
     scanText.split(/\r?\n/).forEach((line, i) => {
       for (const [re, code, label] of LITERAL) {
         if (!re.test(line)) continue;
+        if (code === 'S2' && /@media[^{]*prefers-reduced-transparency[^{]*\{[^{}]*\{[^{}]*[\w-]+\s*:/i.test(text.replace(/\/\*[\s\S]*?\*\//g, ' '))) continue;   // #78 A: 투명도 줄이기에 대응했으면 표시하지 않는다(글자 대비는 measure-render 가 잰다)
         acc.firedAt.add(`${rel}|${code}`);
         // ★ 면제는 리터럴 검출에도 적용된다 (2026-10-11 수정).
         // 초판은 `collectPerFile` 안에서만 면제를 봤다 — 즉 검출기 23종 중 10종만
@@ -352,6 +363,22 @@ function collectPerFile(acc, text, rel, ext) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/^[ \t]*\/\/.*$/gm, ' ');
 
+  // 움직임 줄이기에 **실제로** 대응했는가 (승인 #81 A, 2026-11-27).
+  // 옛 판은 `prefers-reduced-motion` 문자열이 있기만 하면 대응으로 쳤다. 실측 거짓 음성 둘:
+  // 클래스 이름에 그 말이 들어 있기만 한 파일, 줄이기 칸을 열고 비워 둔 파일(tests/fixtures/m3-reduced-*).
+  // 이제: ① @media 줄이기 칸 안에 선언이 하나라도 있거나 ② 스크립트가 그 설정을 읽거나(matchMedia, gsap.matchMedia)
+  // ③ 줄이기 전용 훅이나 유틸리티(useReducedMotion, motion-reduce:)를 쓰면 대응이다.
+  const reduceReal = (() => {
+    for (const m of src.matchAll(/@media[^{]*prefers-reduced-motion[^{]*\{/gi)) {
+      let i = m.index + m[0].length, depth = 1, body = '';
+      while (i < src.length && depth > 0) { const ch = src[i++]; if (ch === '{') depth++; else if (ch === '}') depth--; if (depth > 0) body += ch; }
+      if (/\{[^{}]*[\w-]+\s*:[^{}]*\}/.test(body)) return true;
+    }
+    if (/["'`]\s*\(\s*prefers-reduced-motion\s*[:)]/i.test(src)) return true;
+    if (/\buseReducedMotion\b|(?<![\w-])motion-(?:reduce|safe):/.test(src)) return true;
+    return false;
+  })();
+
   // M3 — reduced-motion 미대응.
   // 스타일이 실제로 들어 있는 파일만 본다. `.tsx` 는 모션이 다른 파일의 CSS 에
   // 있는 경우가 정상이라, 여기서 요구하면 매 컴포넌트가 오경보가 된다.
@@ -359,30 +386,58 @@ function collectPerFile(acc, text, rel, ext) {
     const hasMotion = /@keyframes\s/i.test(src)
       || /\btransition\s*:\s*(?!none)[^;}\n]*\d/i.test(src)
       || /\banimation\s*:\s*[^;}\n]*\d/i.test(src);
-    if (hasMotion && !/prefers-reduced-motion/i.test(src)) {
+    if (hasMotion && !reduceReal) {
       add('M3', ' 모션이 있는데 prefers-reduced-motion 대응이 없다',
         undefined, '모드와 무관한 차단이다 (invariants.md Ⅰ). 모션마다 대체 경로를 준다');
     }
   }
 
+  // 쓰임을 보는 도우미 — M4 와 M6~M9 가 함께 쓴다
+  const isPage = ext === '.html';
+  const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 한 파일에 화면을 통째로 넣어 둔 문서(srcdoc)는 따옴표가 엔티티로 적혀 있다. 풀어서 함께 본다
+  const srcDec = /&quot;|&#x27;|&#39;/.test(src) ? src + '\n' + src.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>') : src;
+  const usedTags = (cls) => [...srcDec.matchAll(new RegExp(`<[a-zA-Z][^>]*\\bclass(?:Name)?\\s*=\\s*["'\`][^"'\`]*(?<![\\w-])${reEsc(cls)}(?![\\w-])[^"'\`]*["'\`][^>]*>`, 'g'))].map((x) => x[0]);
+  const toggled = (cls) => new RegExp(`(?:classList\\.(?:add|remove|toggle)|className)[^;\\n]{0,60}["'\`]${reEsc(cls)}["'\`]`).test(src);
   // M4 — **멈출 수 없는** 자동 모션 (2026-10-31 재정의, 결정 브리프 7-5 A).
   // 옛 판은 `infinite` 이면 무조건 걸었다 — 스피너를 오탐했고(tool ❌), marketing ℹ️ 는 WCAG 2.2.2(A)보다 약했고,
   // 사용자 말(톤 카드 9 「플로팅이 지속적으로 나오는 한이 있더라도」 · 이벤트 장식 「2개 이상」)과 부딪혔다.
   // 이제: 계속 움직이는 것이 있는데 ① 멈춤 수단도 ② 움직임 줄이기 대응도 없으면 M4 ❌, ②만 있으면 M4s(tool ❌ · 그 밖 ⚠️).
   // 로딩 스피너·스켈레톤은 면제 — 「기다리는 중」 이라는 정보다.
   {
-    // 로딩 표시 이름 — W45 라운드 실측 오탐 셋: dogu `.fr-wait`(로딩 막대) · Tailwind `animate-pulse`(스켈레톤, 쓰이지 않아도 번들에 있다)
+    // ★ 이름이 아니라 꼴로 본다 (승인 #71 A, #75 B, 2026-11-27).
+    // 옛 판은 선택자나 키프레임 **이름**에 loader, spin 같은 말이 있으면 봐줬다. 이름 하나만 바꿔도 판정이 뒤집혔고
+    // (W46 실측: 넷 중 넷이 틀림), 봐주는 이름을 넓히다 「접속 중」 상태 점을 놓쳤다(tests/fixtures/m4-status-pulse.html).
+    // 이제 페이지(.html)에서는 세 가지를 본다.
+    //   무엇이 움직이게 하나: 마우스를 올린 동안만(:hover 등)이나 스크롤 위치를 따라가는 것(animation-timeline)은 세지 않는다.
+    //   쓰였는가: 선언만 되고 마크업에서 쓰이지 않는 규칙은 세지 않는다(번들에 남은 유틸리티).
+    //   기다림을 알리는가: 그 요소가 role=status, role=progressbar, aria-busy 를 달았거나 progress 요소이거나,
+    //     스크립트가 그 클래스를 붙였다 떼면(끝나면 사라짐) 로딩 표시로 본다.
+    // 스타일만 있는 파일(.css 등)은 쓰임을 알 수 없어 예전처럼 이름으로 본다. 이 한계는 남는다.
     const SPIN = /spin|loader|loading|skeleton|shimmer|progress|busy|pending|wait|indeterminate|placeholder|animate-pulse|animate-spin/i;
     const loops = [];
     for (const m of src.matchAll(/([^{}@]+)\{([^{}]*\binfinite\b[^{}]*)\}/gi)) {
-      const sel = m[1].trim(), body = m[2];
+      const sel = m[1].trim().split('\n').pop().trim(), body = m[2];
       const kf = (body.match(/animation(?:-name)?\s*:\s*([\w-]+)/i) ?? [])[1] ?? '';
-      if (SPIN.test(sel) || SPIN.test(kf)) continue;
-      loops.push(sel.split('\n').pop().trim().slice(0, 40));
+      if (/:(?:hover|focus|focus-visible|focus-within|active)\b/.test(sel)) continue;          // 마우스나 손이 움직이게 한다
+      if (/animation-timeline\s*:\s*(?:scroll|view|--)/i.test(body)) continue;               // 스크롤 위치를 따라간다
+      if (isPage) {
+        const last = sel.split(',')[0].trim().split(/\s+|>|\+|~/).filter(Boolean).pop() ?? '';
+        const classes = [...last.matchAll(/\.([\w-]+)/g)].map((x) => x[1]);
+        if (/\[aria-busy|\[role\s*=\s*["']?(?:status|progressbar)|:indeterminate|^progress\b/i.test(sel)) continue;
+        if (classes.length) {
+          const tags = classes.flatMap(usedTags);
+          const scripted = classes.some(toggled);
+          if (!tags.length && !scripted) continue;                                               // 선언만 되고 쓰이지 않는다
+          if (tags.some((t) => /\brole\s*=\s*["'](?:status|progressbar)["']|\baria-busy\b|^<progress\b/i.test(t))) continue;
+          if (scripted && !tags.length) continue;                                                // 스크립트가 붙였다 뗀다: 끝나면 사라진다
+        }
+      } else if (SPIN.test(sel) || SPIN.test(kf)) continue;
+      loops.push(sel.slice(0, 40));
     }
     for (const m of src.matchAll(/iterations\s*:\s*Infinity|repeat\s*:\s*-1/g)) loops.push(`스크립트 ${m[0].replace(/\s+/g, '')}`);
     if (loops.length) {
-      const reduceOk = /prefers-reduced-motion/i.test(src);   // JS matchMedia('(prefers-reduced-motion…)') · gsap.matchMedia 도 같은 문자열을 담는다
+      const reduceOk = reduceReal;   // 문자열이 아니라 실제 대응 (#81 A)
       const stopOk = /animation-play-state\s*:\s*paused|\.pause\(\)|\.cancel\(\)|\.kill\(\)/i.test(src)
         && /<button[^>]*>[^<]*(멈춤|멈추|정지|일시\s*정지|pause|stop)|aria-label\s*=\s*["'][^"']*(멈춤|멈추|정지|pause|stop)/i.test(src);
       const ex = [...new Set(loops)].slice(0, 3).join(' · ');
@@ -567,10 +622,92 @@ function collectPerFile(acc, text, rel, ext) {
       || /@apply[^;}\n]*\btransition-all\b/.test(src)) {
     add('M5', 'transition-all 유틸리티', undefined, '속성을 지정한 유틸리티로 바꾼다');
   }
-  const LAYOUT_PROP = /(?:transition(?:-property)?|animation)\s*:\s*[^;}\n]*\b(width|height|top|left|right|bottom|margin|padding)\b/gi;
-  for (const m of src.matchAll(LAYOUT_PROP)) {
-    add('M5', `레이아웃 속성 애니메이션 — ${m[1]}`, m[0].trim().slice(0, 60),
+  // ★ 속성 이름은 낱말 경계가 아니라 **하이픈까지 본 경계**로 찾는다 (승인 #83 A, 2026-11-27).
+  // 옛 판은 `animation: toast-slide-in-left` 의 이름 속 left 를 위치 속성으로 읽고 막았다. 겉모습만 옮기는 움직임이었다.
+  // animation 줄임 속성에는 속성 이름이 오지 않는다(키프레임 이름이 온다). 그래서 transition 은 속성 목록을, 키프레임은 그 안의 선언을 본다.
+  // 높이를 움직이는 접었다 펴는 칸은 다른 방법이 마땅치 않은 경우가 많다 → M5h ⚠️(이유를 적으면 통과).
+  const LP = '(width|height|max-height|min-height|max-width|top|left|right|bottom|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?|grid-template-rows)';
+  const layoutHit = (prop, where) => {
+    if (/height|grid-template-rows/.test(prop)) add('M5h', `높이를 움직인다 — ${prop}`, where,
+      '접었다 펴는 칸이면 왜 높이여야 하는지 한 줄 적는다(slop-scan: ignore M5h — 이유). 아니면 transform 으로 바꾼다');
+    else add('M5', `레이아웃 속성 애니메이션 — ${prop}`, where,
       'transform·opacity 로 바꾼다. 레이아웃 속성은 매 프레임 리플로를 일으킨다');
+  };
+  for (const m of src.matchAll(/transition(?:-property)?\s*:\s*([^;}\n]*)/gi)) {
+    for (const h of m[1].matchAll(new RegExp(`(?<![\\w-])${LP}(?![\\w-])`, 'gi'))) layoutHit(h[1].toLowerCase(), m[0].trim().slice(0, 60));
+  }
+  for (const m of src.matchAll(/@keyframes\s+([\w-]+)\s*\{/gi)) {
+    let i = m.index + m[0].length, depth = 1, body = '';
+    while (i < src.length && depth > 0) { const ch = src[i++]; if (ch === '{') depth++; else if (ch === '}') depth--; if (depth > 0) body += ch; }
+    const h = body.match(new RegExp(`(?<![\\w-])${LP}\\s*:`, 'i'));
+    if (h) layoutHit(h[1].toLowerCase(), `@keyframes ${m[1]}`);
+  }
+
+  // M6~M9 — 같은 움직임 도배 (승인 #77 A, 2026-11-27). 업무 화면(tool)에서만 ⚠️. 이벤트와 랜딩은 보지 않는다.
+  // 사용자: 이벤트는 "모션은 '최대한 많이'". 그래서 유형이 event, landing, diegetic 이면 건너뛴다.
+  if (!['event', 'landing', 'diegetic'].includes(kind) && STYLE_EXT.has(ext)) {
+    const count = (cls) => Math.max(1, usedTags(cls).length);
+    const ruleClasses = (sel) => [...sel.matchAll(/\.([\w-]+)/g)].map((x) => x[1]);
+    // M6 뿌옇다가 또렷해지는 등장
+    const blurKf = [];
+    for (const m of src.matchAll(/@keyframes\s+([\w-]+)\s*\{/gi)) {
+      let i = m.index + m[0].length, depth = 1, body = '';
+      while (i < src.length && depth > 0) { const ch = src[i++]; if (ch === '{') depth++; else if (ch === '}') depth--; if (depth > 0) body += ch; }
+      if (/filter\s*:\s*blur\(/i.test(body)) blurKf.push(m[1]);
+    }
+    for (const kf of blurKf) {
+      let n = 0;
+      for (const r of src.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+        if (!new RegExp(`animation[^;]*(?<![\\w-])${reEsc(kf)}(?![\\w-])`).test(r[2])) continue;
+        const cl = ruleClasses(r[1].trim().split(/\s+/).pop() ?? '');
+        n += cl.length ? Math.max(...cl.map(count)) : 1;
+      }
+      if (n >= 3) add('M6', `뿌옇다가 또렷해지는 등장이 ${n}곳에 같은 값으로`, `@keyframes ${kf}`, '등장 연출은 한두 곳에만 쓴다. 쓴다면 왜 그 자리인지 적는다');
+    }
+    // M7 올리면 커짐
+    const scales = {};
+    for (const r of src.matchAll(/([^{}@]+):hover[^{}]*\{([^{}]*)\}/g)) {
+      const sc = r[2].match(/transform\s*:[^;]*scale\(\s*([\d.]+)/i); if (!sc) continue;
+      const cl = ruleClasses(r[1].trim().split(/\s+/).pop() ?? '');
+      scales[sc[1]] = (scales[sc[1]] ?? 0) + (cl.length ? Math.max(...cl.map(count)) : 1);
+    }
+    for (const [v, n] of Object.entries(scales)) if (n >= 3) add('M7', `올리면 커지는 효과가 ${n}곳에 같은 값으로`, `scale(${v})`, '눌리는 것 전부를 키우지 않는다. 고를 것이 많은 자리 한 곳에만 쓴다');
+    // M8 목록이 차례로 등장
+    const lists = new Set();
+    let listCount = 0;
+    for (const r of src.matchAll(/([^{}@]+):nth-child\([^)]*\)[^{}]*\{([^{}]*(?:animation|transition)-delay[^{}]*)\}/g)) {
+      const key = r[1].trim().split('\n').pop().trim();
+      if (lists.has(key)) continue; lists.add(key);
+      const first = ruleClasses(key)[0];
+      listCount += first ? count(first) : 1;
+    }
+    const jsStagger = (src.match(/\bstagger\s*:/g) ?? []).length;
+    if (listCount + jsStagger >= 2) add('M8', `목록이 하나씩 차례로 나타나는 효과가 ${listCount + jsStagger}곳에`, [...lists].slice(0, 2).join(' · ') || 'stagger', '차례로 등장은 화면에서 한 목록에만 쓴다');
+    // M9 일하는 부품이 튄다
+    const WORK = /dropdown|menu|toggle|switch|select|popover|modal|dialog|tooltip|setting|drawer|sheet|accordion|dd-/i;
+    const bouncy = (t) => /\b(?:bounce|elastic|spring|back\.out|easeOutBack)\b/i.test(t)
+      || [...t.matchAll(/cubic-bezier\(\s*[\d.-]+\s*,\s*([\d.-]+)\s*,\s*[\d.-]+\s*,\s*([\d.-]+)\s*\)/g)].some((c) => +c[1] > 1 || +c[1] < 0 || +c[2] > 1 || +c[2] < 0);
+    for (const r of src.matchAll(/([^{}@]+)\{([^{}]*(?:animation|transition)[^{}]*)\}/g)) {
+      const sel = r[1].trim().split('\n').pop().trim();
+      if (WORK.test(sel) && bouncy(r[2])) { add('M9', '일하는 부품이 통통 튀며 열린다', sel.slice(0, 50), '드롭다운, 메뉴, 토글, 설정 창은 튀지 않게 연다. 튀는 움직임은 축하나 장난스러운 자리에 쓴다'); break; }
+    }
+  }
+
+  // A2 — 보이는 글자가 읽어 주는 이름 안에 없다 (승인 #80 A, 2026-11-27 · WCAG 2.5.3 Label in Name).
+  // 버튼에 따로 붙인 이름표(aria-label)가 보이는 글자를 덮어쓴다. 화면에는 "동의" 인데 "연락처 링크" 로 읽힌다.
+  // 보이는 글자가 없는 아이콘 버튼은 본다 대상이 아니다. 이름표 안에 보이는 글자가 들어 있으면 통과다.
+  {
+    const norm = (t) => t.toLowerCase().replace(/&[a-z#0-9]+;/g, ' ').replace(/[\s\p{P}\p{S}]+/gu, '');
+    const bad = [];
+    for (const m of src.matchAll(/<(button|a)\b([^>]*)>([\s\S]*?)<\/\1>/gi)) {
+      const lab = m[2].match(/\baria-label\s*=\s*"([^"{}]+)"|\baria-label\s*=\s*'([^'{}]+)'/i); if (!lab) continue;
+      const inner = m[3].replace(/<[^>]*aria-hidden\s*=\s*["']true["'][^>]*>[\s\S]*?<\/[a-z]+>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\{[^}]*\}/g, ' ');
+      const see = norm(inner), name = norm(lab[1] ?? lab[2]);
+      if (see.length < 2 || !/[\p{L}\p{N}]/u.test(see)) continue;
+      if (!name.includes(see)) bad.push(`보이는 글자 "${inner.trim().replace(/\s+/g, ' ').slice(0, 14)}" / 이름 "${(lab[1] ?? lab[2]).slice(0, 18)}"`);
+    }
+    if (bad.length) add('A2', `보이는 글자와 읽어 주는 이름이 다른 버튼 ${bad.length}개`, bad.slice(0, 2).join(' · '),
+      '이름표를 떼거나, 보이는 글자를 이름표 안에 그대로 넣는다. 소리로 듣는 사람과 목소리로 조작하는 사람이 그 버튼을 찾지 못한다');
   }
 
   // IA7 — 상호작용 상태 미설계 (hallmark 게이트 26 · 39).

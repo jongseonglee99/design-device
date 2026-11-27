@@ -101,10 +101,20 @@ function check(file) {
     const tm = /^#{2,3}\s*.*시간 상태.*$/m.exec(t);
     if (!tm) errs.push('유형 event 인데 `시간 상태` 절이 없다 — 예고·진행·마감 임박·마감·발표·종료 (system/kinds.md)');
     else {
-      const body = t.slice(tm.index + tm[0].length).split(/^#{2}\s/m)[0];
+      const body = t.slice(tm.index + tm[0].length).split(/^#{2,3}\s/m)[0];
+      // 승인 #84 A (2026-11-27) — 혜택 칸마다 시간표가 다르면 칸마다 적는다. 그때는 여섯 단계를 요구하지 않고 빈칸만 본다.
+      // 실제 이벤트 10곳에서 페이지 전체가 여섯 단계로 바뀌는 곳은 없었다(observations/2026-11-16--kr-event-*).
+      const plain = body.replace(/```[\s\S]*?```/g, '');   // 틀에 실린 본보기 블록은 선택이 아니다
+      if (/^\s*적는 방식\s*[:：]\s*칸마다/m.test(plain)) {
+        const rows = plain.split('\n').filter((l) => /^\s*\|/.test(l) && !/^\s*\|\s*:?-{2,}/.test(l)).slice(1);
+        if (rows.length < 2) errs.push('시간 상태를 칸마다 적는다고 했는데 줄이 둘 미만이다 — 칸마다 그 칸에 실제로 있는 단계를 적는다');
+        const blank = rows.filter((l) => l.split('|').slice(1, -1).some((c) => !c.trim() || /^[—-]$/.test(c.trim())));
+        if (blank.length) errs.push(`시간 상태 표에 빈칸이 있다 — ${blank.length}줄. 없는 단계는 줄을 지우고, 있는 단계는 칸을 채운다`);
+      } else {
       const missing = [['예고', /예고/], ['진행', /진행/], ['마감 임박', /마감\s*임박/], ['마감', /마감(?!\s*임박)/], ['발표', /발표|열림|공개/], ['종료', /종료/]]
         .filter(([, re]) => !re.test(body)).map(([n]) => n);
-      if (missing.length) errs.push(`시간 상태 절에 단계가 빠졌다 — ${missing.join(' · ')}`);
+      if (missing.length) errs.push(`시간 상태 절에 단계가 빠졌다 — ${missing.join(' · ')}. 칸마다 시간표가 다르면 첫 줄에 "적는 방식: 칸마다" 를 쓰고 칸마다 적는다`);
+      }
     }
   }
 
