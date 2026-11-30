@@ -33,6 +33,7 @@
 - 금속처럼 흐르는 로고: liquid-logo(paper-design). PolyForm Shield 조건이라 쓰기 전에 조건을 읽는다.
 - 움직이는 아이콘: AnimateIcons(animateicons.in, MIT, 1,500개. React, Vue, 순수 JS).
 - 효과를 찾아볼 곳: originkit.dev(배경 300, 글자 91 등 800여 개. 무료는 하루 3개 복사, 그 이상은 유료. 가져다 쓰기보다 어떤 효과가 있는지 보는 곳으로 쓴다), minimal.gallery(손으로 고른 웹사이트 모음, 종류별로 볼 수 있다).
+- 재료를 더 찾을 곳: designbookmark.com 의 디자인 분류(아이콘, 일러스트, 3D와 모션, 목업, 무료 UI 재료). 등재가 유료인 목록이라 좋다는 보증이 아니다. 원래 사이트에서 이용 조건을 확인한 것만 쓴다. 이 사이트의 움직임 부품(/motion)은 이용 조건 표기가 없어 코드를 가져오지 않고, 이름과 동작만 참고한다.
 - React 로 만드는 레포면 three.js 대신 react-three-fiber 와 drei(둘 다 MIT)를 쓴다.
 - 영상으로 뽑아야 하면 Hyperframes(Apache-2.0)나 Remotion(일정 규모 이상의 회사는 유료 조건)을 본다.
 - 한글 제목 글꼴은 눈누(noonnu.cc)에서 상업 사용 조건을 확인하고 고른다. 쓰는 글자만 받아 용량을 줄인다.

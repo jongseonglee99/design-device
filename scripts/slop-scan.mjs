@@ -648,6 +648,17 @@ function collectPerFile(acc, text, rel, ext) {
   if (!['event', 'landing', 'diegetic'].includes(kind) && STYLE_EXT.has(ext)) {
     const count = (cls) => Math.max(1, usedTags(cls).length);
     const ruleClasses = (sel) => [...sel.matchAll(/\.([\w-]+)/g)].map((x) => x[1]);
+    // 한 덩이 선택자(`.cf.scrollin`)가 요구하는 이름을 **전부** 가진 요소만 센다
+    const countBox = (compound) => {
+      const cls = ruleClasses(compound);
+      if (!cls.length) return 1;
+      const rest = cls.slice(1);
+      const tags = usedTags(cls[0]);
+      const n = rest.length
+        ? tags.filter((tag) => rest.every((c) => new RegExp(`(?<![\\w-])${reEsc(c)}(?![\\w-])`).test(tag))).length
+        : tags.length;
+      return Math.max(1, n);
+    };
     // M6 뿌옇다가 또렷해지는 등장
     const blurKf = [];
     for (const m of src.matchAll(/@keyframes\s+([\w-]+)\s*\{/gi)) {
@@ -673,13 +684,21 @@ function collectPerFile(acc, text, rel, ext) {
     }
     for (const [v, n] of Object.entries(scales)) if (n >= 3) add('M7', `올리면 커지는 효과가 ${n}곳에 같은 값으로`, `scale(${v})`, '눌리는 것 전부를 키우지 않는다. 고를 것이 많은 자리 한 곳에만 쓴다');
     // M8 목록이 차례로 등장
+    // 레지스트리의 조건은 「목록 2개 이상」이다 — 세는 것은 **목록**이고 항목이 아니다.
+    // 초판은 선택자의 첫 클래스를 쓴 **요소 수**를 더했다. 그 클래스가 목록 상자일 때는 맞지만
+    // (`.l li:nth-child(2)` + `ul.l` 둘 → 2), **항목 자신일 때는 항목 수가 된다**:
+    // W49 실측 — `.row:nth-child(1~4)` 한 목록이 "4곳에" 로, 항목 2개로 줄여도 "2곳에" 로 발화했다.
+    // 안내문이 "한 목록에만 쓴다" 인데 한 목록이 걸렸다. 자손 선택자가 있으면 **앞쪽(상자)** 을 세고,
+    // 홑 선택자면 상자를 CSS 만으로 알 수 없으므로 **1 로 센다**(오탐 쪽으로 기울이지 않는다). 라운드 2026-W49
     const lists = new Set();
     let listCount = 0;
-    for (const r of src.matchAll(/([^{}@]+):nth-child\([^)]*\)[^{}]*\{([^{}]*(?:animation|transition)-delay[^{}]*)\}/g)) {
+    for (const r of src.matchAll(/([^{}@]+):nth-(?:child|of-type)\([^)]*\)[^{}]*\{([^{}]*(?:animation|transition)-delay[^{}]*)\}/g)) {
       const key = r[1].trim().split('\n').pop().trim();
       if (lists.has(key)) continue; lists.add(key);
-      const first = ruleClasses(key)[0];
-      listCount += first ? count(first) : 1;
+      const parts = key.split(/\s+/).filter((x) => x && x !== '>' && x !== '+' && x !== '~');
+      // 상자가 `.cf.scrollin` 처럼 두 이름을 함께 요구하면 **둘 다 가진 요소**만 그 목록이다.
+      // 첫 이름만 세면 `.cf` 를 쓴 상자 8개가 전부 걸린다(실측: 결정 브리프에서 1개가 10개로).
+      listCount += parts.length > 1 ? countBox(parts[0]) : 1;
     }
     const jsStagger = (src.match(/\bstagger\s*:/g) ?? []).length;
     if (listCount + jsStagger >= 2) add('M8', `목록이 하나씩 차례로 나타나는 효과가 ${listCount + jsStagger}곳에`, [...lists].slice(0, 2).join(' · ') || 'stagger', '차례로 등장은 화면에서 한 목록에만 쓴다');

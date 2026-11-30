@@ -69,6 +69,22 @@ sources:
       스킬끼리 모션의 양을 두고 정반대 규칙을 낸다(hallmark 「reveal 하나」 vs taste-skill 「8개 미만 FAIL」).
       규칙을 들이지 말고 관측과 근거만 가져온다 — 개수 규칙은 #50 과 반대다. 라이선스를 확인하고 인용한다.
 
+  # ─── 2026-11-30 추가 (승인 #103 B, #104 A, #105 a~d, #106 A) ───
+  - id: designbookmark
+    url: https://designbookmark.com/
+    kind: directory         # 도구와 재료가 어디 있는지 알려 주는 목록. 화면 참고처가 아니다
+    auth: none
+    round: weekly           # 로컬 라운드만. 클라우드는 바깥 접속이 막혀 있다
+    collect: node scripts/designbookmark-diff.mjs --update   # 스킬, 움직임 부품, 새 도구 중 디자인 분류. 지난주와 달라진 것만
+    takes: []               # 규칙이나 측정값을 가져오지 않는다. 찾는 출발점이다
+    uses:                   # 받은 것을 넣는 자리 (#105)
+      - 움직임 부품 이름: harness/research/designbookmark/motion-candidates.md, 직접 움직여 보고 하는 일을 적은 것만 VOCAB 5절 후보
+      - 스킬 목록: harness/research/designbookmark/skills-compare.md, 우리에게 없는 일이면 결정 페이지
+      - 디자인 분류 새 도구: 이벤트 재료 후보(이용 조건 확인한 것만 EVENT-BUILD 재료 줄) 또는 참고 사이트 후보(넣을지는 따로 여쭙는다)
+    note: |
+      등재가 유료(9달러, 29달러)이고 광고 자리가 있다. 한 운영자가 고른 목록이라 근거로는 한 곳으로만 센다.
+      robots.txt 가 요청 사이 10초를 요구한다. 스크립트가 지킨다. 움직임 부품 코드는 이용 조건 표기가 없어 가져오지 않는다(#106 A).
+
   - id: kr-event-pages
     url: https://www.29cm.co.kr/
     kind: rendered          # 국내 서비스의 실제 이벤트·기획전 페이지 — computed style · 레이어 구조 실측
