@@ -2,7 +2,7 @@
 // remote-snapshot — 이 맥에서 작업하지 않는 대상 레포의 원격 기본 브랜치에서 `docs` · `design.config.json` 만 꺼내 둔다.
 //
 // 왜: 대상 레포 세션은 장치 레포에 쓰지 못한다(판정은 그 레포 `docs/design-ledger.md` 에 쌓인다). 다른 맥에서 작업하는 레포는
-// 이 맥에 작업 트리가 없거나(livewith) 있어도 손대면 안 된다(dogu — 다른 환경에서 push). 그래서 원격만 읽는다.
+// 이 맥에 작업 트리가 없거나(제품 B) 있어도 손대면 안 된다(dogu — 다른 환경에서 push). 그래서 원격만 읽는다.
 // 목록: harness/remote-repos.json · 결과: ~/.design-device/snapshots/<name>/ (collect-feedback · pending 이 읽는다)
 //
 // 사용: node scripts/remote-snapshot.mjs [--json]

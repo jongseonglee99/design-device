@@ -22,7 +22,7 @@ const REPOS = [
   { name: 'control_tower', dir: join(PROJ, 'control_tower'), ledger: join(PROJ, 'control_tower', 'docs', 'design-ledger.md'), rev: '--all' },
   { name: 'Seemilar_worktool', dir: join(PROJ, 'Seemilar_worktool'), ledger: join(PROJ, 'Seemilar_worktool', 'docs', 'design-ledger.md'), rev: '--all' },
 ];
-// 이 맥에서 작업하지 않는 레포 — harness/remote-repos.json (dogu · 다른 맥의 livewith 등). 원장은 스냅숏, 커밋은 그 git 에서 원격 기본 브랜치로
+// 이 맥에서 작업하지 않는 레포 — harness/remote-repos.json (dogu · 다른 맥의 제품 B 등). 원장은 스냅숏, 커밋은 그 git 에서 원격 기본 브랜치로
 try {
   const { remoteRepos } = await import('./remote-snapshot.mjs');
   for (const r of remoteRepos()) {
