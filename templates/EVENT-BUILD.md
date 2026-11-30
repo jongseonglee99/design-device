@@ -32,6 +32,8 @@
 - 유리 질감: liquid-glass-js(dashersw, MIT, 2025-06 이후 갱신 없음). 글 위에 얹으면 대비가 무너지니 장식 물건에만 쓴다.
 - 금속처럼 흐르는 로고: liquid-logo(paper-design). PolyForm Shield 조건이라 쓰기 전에 조건을 읽는다.
 - 움직이는 아이콘: AnimateIcons(animateicons.in, MIT, 1,500개. React, Vue, 순수 JS).
+- 글자로 그린 움직이는 배경: asciicn(asciicn.dev, MIT. 그림과 영상을 글자 문자로 바꿔 배경으로 움직인다. shadcn 레포용). 글 뒤에 깔면 읽기 어려우니 글이 없는 구역에 쓴다.
+- 아이콘과 벡터를 더 찾을 곳: SVG Repo(svgrepo.com). 여러 출처를 모은 곳이라 아이콘마다 이용 조건이 다르다. 받을 때 그 아이콘의 조건을 따로 본다.
 - 효과를 찾아볼 곳: originkit.dev(배경 300, 글자 91 등 800여 개. 무료는 하루 3개 복사, 그 이상은 유료. 가져다 쓰기보다 어떤 효과가 있는지 보는 곳으로 쓴다), minimal.gallery(손으로 고른 웹사이트 모음, 종류별로 볼 수 있다).
 - 재료를 더 찾을 곳: designbookmark.com 의 디자인 분류(아이콘, 일러스트, 3D와 모션, 목업, 무료 UI 재료). 등재가 유료인 목록이라 좋다는 보증이 아니다. 원래 사이트에서 이용 조건을 확인한 것만 쓴다. 이 사이트의 움직임 부품(/motion)은 이용 조건 표기가 없어 코드를 가져오지 않고, 이름과 동작만 참고한다.
 - React 로 만드는 레포면 three.js 대신 react-three-fiber 와 drei(둘 다 MIT)를 쓴다.
