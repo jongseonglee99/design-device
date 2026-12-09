@@ -216,6 +216,18 @@ if (!targetsList.length) {
   process.exit(2);
 }
 
+// 스크립트로 돌리는 움직임(element.animate, Web Animations)은 `animation:none` 스타일로 꺼지지 않는다.
+// 끝이 있는 것은 끝 모습으로 보내고 잰다. 릴매치 목업 2026-11-28: 여러 방향에서 날아와 붙는 타일 40장을 날아가는 도중에 재서
+// 서로 「가렸다」·「겹쳤다」 75건이 나왔다(다 붙은 화면에는 0건). 끝이 없는 것(계속 도는 장식)은 건드리지 않는다 — 그것은 M4 가 본다.
+const SETTLE_ANIMATIONS = () => {
+  let n = 0;
+  for (const a of document.getAnimations()) {
+    try { const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+      if (t && Number.isFinite(t.endTime) && a.playState !== 'finished') { a.finish(); n++; } } catch { /* 끝낼 수 없는 것은 둔다 */ }
+  }
+  return n;
+};
+
 // ─── 페이지 안에서 도는 감사 — 자기완결이어야 한다 ──────────────────────────
 // 문자열로 넘기지 않고 함수로 넘긴다. 바깐 스코프를 쓰면 조용히 undefined 가 된다.
 const AUDIT = () => {
@@ -226,9 +238,19 @@ const AUDIT = () => {
     return (hi + 0.05) / (lo + 0.05);
   };
   const parse = (s) => {
-    const m = String(s).match(/-?[\d.]+/g);
-    if (!m) return null;
-    return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]];
+    // 브라우저는 color-mix() 나 넓은 색 공간 값을 rgb() 가 아니라 `color(srgb 0.78 0.78 0.78 / 0.5)` 로 돌려준다(값이 0~1).
+    // 숫자만 뽑아 0~255 로 읽으면 거의 검정이 되어 어두운 바탕 위 밝은 글자가 1:1 로 나온다(릴매치 목업 2026-11-27, 오탐 26건).
+    s = String(s).trim();
+    const m = s.match(/^rgba?\(([^)]*)\)$/i);
+    if (m) { const p = m[1].split(/[\s,/]+/).filter(Boolean).map((t) => (t.endsWith('%') ? parseFloat(t) : +t)); return p.length >= 3 && p.every((n) => !Number.isNaN(n)) ? [p[0], p[1], p[2], p[3] === undefined ? 1 : (/%\s*$/.test(m[1]) ? p[3] / 100 : p[3])] : null; }
+    const c = s.match(/^color\(\s*srgb\s+([^)]*)\)$/i);
+    if (c) { const p = c[1].split(/[\s/]+/).filter(Boolean).map((t) => (t === 'none' ? 0 : t.endsWith('%') ? parseFloat(t) / 100 : +t)); return p.length >= 3 && p.every((n) => !Number.isNaN(n)) ? [p[0] * 255, p[1] * 255, p[2] * 255, p[3] === undefined ? 1 : p[3]] : null; }
+    // 그 밖의 색 공간(oklch, lab, display-p3 ...)은 캔버스에 칠해 sRGB 로 읽는다. 못 읽으면 재지 않는다(null)
+    try {
+      const cv = (parse.cv ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 })), cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#010203'; cx.fillStyle = s; if (cx.fillStyle === '#010203') return null;
+      cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+    } catch { return null; }
   };
   // 알파 합성 — 위에서 아래로 쌓인 반투명을 실제 색으로 만든다.
   // 이것이 없으면 rgba(0,0,0,.04) 카드 위의 텍스트를 흰 배경으로 잘못 잰다.
@@ -354,8 +376,21 @@ const NONTEXT_AUDIT = () => {
     const [hi, lo] = lum(a) > lum(b) ? [lum(a), lum(b)] : [lum(b), lum(a)];
     return (hi + 0.05) / (lo + 0.05);
   };
-  const parse = (s) => { const m = String(s).match(/^rgba?\(([^)]*)\)/); if (!m) return null;
-    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] === undefined ? 1 : p[3]]; };
+  const parse = (s) => {
+    // 브라우저는 color-mix() 나 넓은 색 공간 값을 rgb() 가 아니라 `color(srgb 0.78 0.78 0.78 / 0.5)` 로 돌려준다(값이 0~1).
+    // 숫자만 뽑아 0~255 로 읽으면 거의 검정이 되어 어두운 바탕 위 밝은 글자가 1:1 로 나온다(릴매치 목업 2026-11-27, 오탐 26건).
+    s = String(s).trim();
+    const m = s.match(/^rgba?\(([^)]*)\)$/i);
+    if (m) { const p = m[1].split(/[\s,/]+/).filter(Boolean).map((t) => (t.endsWith('%') ? parseFloat(t) : +t)); return p.length >= 3 && p.every((n) => !Number.isNaN(n)) ? [p[0], p[1], p[2], p[3] === undefined ? 1 : (/%\s*$/.test(m[1]) ? p[3] / 100 : p[3])] : null; }
+    const c = s.match(/^color\(\s*srgb\s+([^)]*)\)$/i);
+    if (c) { const p = c[1].split(/[\s/]+/).filter(Boolean).map((t) => (t === 'none' ? 0 : t.endsWith('%') ? parseFloat(t) / 100 : +t)); return p.length >= 3 && p.every((n) => !Number.isNaN(n)) ? [p[0] * 255, p[1] * 255, p[2] * 255, p[3] === undefined ? 1 : p[3]] : null; }
+    // 그 밖의 색 공간(oklch, lab, display-p3 ...)은 캔버스에 칠해 sRGB 로 읽는다. 못 읽으면 재지 않는다(null)
+    try {
+      const cv = (parse.cv ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 })), cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#010203'; cx.fillStyle = s; if (cx.fillStyle === '#010203') return null;
+      cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+    } catch { return null; }
+  };
   const over = (f, b) => [0, 1, 2].map((i) => Math.round(f[i] * f[3] + b[i] * (1 - f[3]))).concat(1);
   // 요소 **뒤의** 바탕 — 자기 자신은 빼고 부모부터 쌓는다. 그라디언트·이미지면 null(미측정).
   const behind = (el) => {
@@ -498,8 +533,12 @@ const LAYOUT_AUDIT = () => {
     // ① 가려짐 — 화면 안의 줄만
     for (const r of rs) {
       if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+      // 줄 높이가 글자 크기와 같은 큰 숫자는 글리프 상자(Range rect)가 요소 상자보다 위아래로 크다. 그 넘친 띠에는 잉크가 거의 없어서
+      // 거기를 찍으면 옆 사진을 「가렸다」고 센다(릴매치 목업 2026-11-27, 순위 숫자). 위아래 점은 요소 상자 안으로 당겨 찍는다.
+      const eb = el.getBoundingClientRect();
+      const yT = Math.max(r.top, Math.min(eb.top, r.top + r.height / 2 - 3)), yB = Math.min(r.bottom, Math.max(eb.bottom, r.top + r.height / 2 + 3));
       const pts = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 2, r.top + r.height / 2], [r.right - 2, r.top + r.height / 2],
-        [r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2]];
+        [r.left + r.width / 2, yT + 2], [r.left + r.width / 2, yB - 2]];
       let covered = 0, by = null;
       for (const [x, y] of pts) {
         if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
@@ -510,7 +549,15 @@ const LAYOUT_AUDIT = () => {
           const paints = (cs.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor))
             || (cs.backgroundImage && cs.backgroundImage !== 'none') || /^(IMG|SVG|CANVAS|VIDEO)$/i.test(top.tagName)
             || (top.textContent || '').trim();
-          if (paints) { covered++; by = top; }
+          // 맞은 점이 그 요소의 상자 밖이면 넓게 깔린 가상 요소(::before, ::after)가 맞은 것이다. 칸 전체를 누르게 하는 투명 덮개가 그렇다.
+          // 덮개가 아무것도 칠하지 않으면 글자를 가린 것이 아니다(릴매치 목업 2026-11-27, 잡지 시안 36건 오탐).
+          const tb = top.getBoundingClientRect();
+          const outsideOwnBox = x < tb.left - 0.5 || x > tb.right + 0.5 || y < tb.top - 0.5 || y > tb.bottom + 0.5;
+          const pseudoPaints = () => ['::before', '::after'].some((pe) => { const p = getComputedStyle(top, pe);
+            if (!p.content || p.content === 'none' || p.content === 'normal') return false;
+            return (p.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(p.backgroundColor)) || (p.backgroundImage && p.backgroundImage !== 'none')
+              || !/^(""|\'\')$/.test(p.content); });
+          if (paints && !(outsideOwnBox && !pseudoPaints())) { covered++; by = top; }
         }
       }
       if (covered >= 2) { out.push({ kind: 'layout', what: '가려진 글자', at: label(el), by: label(by) }); break; }
@@ -667,7 +714,21 @@ const STATE_AUDIT = () => {
     const [hi, lo] = lum(a) > lum(b) ? [lum(a), lum(b)] : [lum(b), lum(a)];
     return (hi + 0.05) / (lo + 0.05);
   };
-  const parse = (s) => { const m = String(s).match(/-?[\d.]+/g); return m ? [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]] : null; };
+  const parse = (s) => {
+    // 브라우저는 color-mix() 나 넓은 색 공간 값을 rgb() 가 아니라 `color(srgb 0.78 0.78 0.78 / 0.5)` 로 돌려준다(값이 0~1).
+    // 숫자만 뽑아 0~255 로 읽으면 거의 검정이 되어 어두운 바탕 위 밝은 글자가 1:1 로 나온다(릴매치 목업 2026-11-27, 오탐 26건).
+    s = String(s).trim();
+    const m = s.match(/^rgba?\(([^)]*)\)$/i);
+    if (m) { const p = m[1].split(/[\s,/]+/).filter(Boolean).map((t) => (t.endsWith('%') ? parseFloat(t) : +t)); return p.length >= 3 && p.every((n) => !Number.isNaN(n)) ? [p[0], p[1], p[2], p[3] === undefined ? 1 : (/%\s*$/.test(m[1]) ? p[3] / 100 : p[3])] : null; }
+    const c = s.match(/^color\(\s*srgb\s+([^)]*)\)$/i);
+    if (c) { const p = c[1].split(/[\s/]+/).filter(Boolean).map((t) => (t === 'none' ? 0 : t.endsWith('%') ? parseFloat(t) / 100 : +t)); return p.length >= 3 && p.every((n) => !Number.isNaN(n)) ? [p[0] * 255, p[1] * 255, p[2] * 255, p[3] === undefined ? 1 : p[3]] : null; }
+    // 그 밖의 색 공간(oklch, lab, display-p3 ...)은 캔버스에 칠해 sRGB 로 읽는다. 못 읽으면 재지 않는다(null)
+    try {
+      const cv = (parse.cv ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 })), cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#010203'; cx.fillStyle = s; if (cx.fillStyle === '#010203') return null;
+      cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+    } catch { return null; }
+  };
   const over = (f, b) => [0, 1, 2].map((i) => Math.round(f[i] * f[3] + b[i] * (1 - f[3]))).concat(1);
   // 그라디언트 바탕 — AUDIT 와 같은 규칙. 정지점 중 **가장 어두운/밝은 쪽**이 아니라
   // 글자와 가장 나쁜 쌍을 고르기 위해 후보를 전부 돌려준다. 이미지 바탕이면 null.
@@ -873,6 +934,7 @@ try {
       await page.waitForTimeout(600);
       await page.evaluate(MARK_MOTION);
       await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+      for (let k = 0; k < 3; k++) { if (!(await page.evaluate(SETTLE_ANIMATIONS))) break; await page.waitForTimeout(60); }
 
       const c = await page.evaluate(COUNT_AUDIT);
       measuredCount += c.textElements;
@@ -937,6 +999,7 @@ try {
       if (o.scrolls) results.push({ kind: 'overflow', file: rel, width, ...o });
       await page.evaluate(MARK_MOTION);
       await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+      for (let k = 0; k < 3; k++) { if (!(await page.evaluate(SETTLE_ANIMATIONS))) break; await page.waitForTimeout(60); }
       for (const f of await page.evaluate(LAYOUT_AUDIT)) results.push({ ...f, file: rel, scheme: 'light', width });
       if (shotsDir) {
         // 이름은 **파일 이름**에서 — 상대 경로(`../../x.html`)를 쓰면 `._..` 로 시작하는 **숨김 파일**이 된다(섀도 런 실측)
@@ -957,6 +1020,7 @@ try {
             await p2.goto(url, { waitUntil: 'load' });
             await p2.waitForTimeout(400);
             await p2.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+      for (let k = 0; k < 3; k++) { if (!(await p2.evaluate(SETTLE_ANIMATIONS))) break; await p2.waitForTimeout(60); }
             const pos = await p2.evaluate(POS_AUDIT);
             coldRan++;
             if (blocked && pos.length === basePos.length) {

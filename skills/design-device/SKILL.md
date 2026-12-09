@@ -144,6 +144,10 @@ node ${CLAUDE_PLUGIN_ROOT}/scripts/gate.mjs --check <파일>    # 지금 이 내
 `❌` 만 막는다. `⚠️` 는 차단이 아니라 **정당화 요구**다 — 의도적으로 썼다면 근거를 남긴다.
 모드가 필수 인자인 이유: 같은 코드가 `marketing` 에서 정상이고 `tool` 에서 차단이다.
 
+## 사람에게 보일 때 — 보드 한 장
+
+시안은 파일을 하나씩 열게 하지 않는다. `${CLAUDE_PLUGIN_ROOT}/scripts/review-board.mjs` 로 보드 한 장에 모아 Artifact 로 게시하고 링크 하나를 준다. 의견은 보드에서 받는다 (`${CLAUDE_PLUGIN_ROOT}/steps/board.md`).
+
 ## 전체 워크플로우
 
 `/design` 에 **두 모드**가 있다 (`${CLAUDE_PLUGIN_ROOT}/commands/design.md` — 지도. 단계별 절차는 `steps/`).

@@ -117,9 +117,9 @@ function applyCap(code, sev) {
 const SCAN_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.css', '.scss', '.html']);
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '.next', '.vite', 'coverage', 'reference']);
 // 생성물은 스캔하지 않는다 — **소스를 스캔한다.**
-// `review.html` 은 `build-review.mjs` 가 아트보드를 한 파일로 모은 것이고(gitignore 됨),
+// `review.html` 은 예전 build-review.mjs 가 아트보드를 한 파일로 모은 것이고(gitignore 됨),
 // 거기서 나오는 검출은 전부 원본의 중복이다. 중복을 고치라고 말할 수는 없다.
-const SKIP_FILES = new Set(['review.html']);
+const SKIP_FILES = new Set(['review.html', 'board.html']);   // board.html 은 review-board.mjs 가 만든 보드(장치의 틀이지 시안이 아니다)
 // 설명 문서 — `<pre>`·`<code>` 안을 검사에서 뺀다. 아트보드에는 그 태그가 없다.
 const DOC_EXT = new Set(['.html']);
 
@@ -704,8 +704,20 @@ function collectPerFile(acc, text, rel, ext) {
     if (listCount + jsStagger >= 2) add('M8', `목록이 하나씩 차례로 나타나는 효과가 ${listCount + jsStagger}곳에`, [...lists].slice(0, 2).join(' · ') || 'stagger', '차례로 등장은 화면에서 한 목록에만 쓴다');
     // M9 일하는 부품이 튄다
     const WORK = /dropdown|menu|toggle|switch|select|popover|modal|dialog|tooltip|setting|drawer|sheet|accordion|dd-/i;
-    const bouncy = (t) => /\b(?:bounce|elastic|spring|back\.out|easeOutBack)\b/i.test(t)
-      || [...t.matchAll(/cubic-bezier\(\s*[\d.-]+\s*,\s*([\d.-]+)\s*,\s*[\d.-]+\s*,\s*([\d.-]+)\s*\)/g)].some((c) => +c[1] > 1 || +c[1] < 0 || +c[2] > 1 || +c[2] < 0);
+    // 2026-W50 — 튐이 토큰에 들어 있으면 보지 못했다. 규칙(레지스트리 「일하는 부품이 튀며 열림」)은
+    // 그대로이고 구현만 변수를 따라간다. 실측: 같은 움직임이 리터럴이면 발화, `var(--toggle-ease)` 면 0건.
+    // 우리 `C7` 이 값을 `:root` 로 올리라고 요구하므로 **우리 규칙을 지킨 파일일수록 안 보였다.**
+    // 외부 코퍼스(전환 레시피 38개)에서 실제로 튀는 토글·배지가 전부 이 꼴이었다.
+    const CUSTOM = new Map();
+    for (const m of src.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)) if (!CUSTOM.has(m[1])) CUSTOM.set(m[1], m[2].trim());
+    const deVar = (t) => {
+      let out = t;
+      for (let i = 0; i < 4 && /var\(/.test(out); i++)                       // 중첩 토큰은 네 겹까지만 따라간다
+        out = out.replace(/var\(\s*(--[\w-]+)\s*(?:,[^()]*)?\)/g, (all, k) => CUSTOM.get(k) ?? all);
+      return out;
+    };
+    const bouncy = (raw) => { const t = deVar(raw); return /\b(?:bounce|elastic|spring|back\.out|easeOutBack)\b/i.test(t)
+      || [...t.matchAll(/cubic-bezier\(\s*[\d.-]+\s*,\s*([\d.-]+)\s*,\s*[\d.-]+\s*,\s*([\d.-]+)\s*\)/g)].some((c) => +c[1] > 1 || +c[1] < 0 || +c[2] > 1 || +c[2] < 0); };
     for (const r of src.matchAll(/([^{}@]+)\{([^{}]*(?:animation|transition)[^{}]*)\}/g)) {
       const sel = r[1].trim().split('\n').pop().trim();
       if (WORK.test(sel) && bouncy(r[2])) { add('M9', '일하는 부품이 통통 튀며 열린다', sel.slice(0, 50), '드롭다운, 메뉴, 토글, 설정 창은 튀지 않게 연다. 튀는 움직임은 축하나 장난스러운 자리에 쓴다'); break; }

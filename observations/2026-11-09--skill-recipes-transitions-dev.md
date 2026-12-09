@@ -8,6 +8,12 @@
 - 시장: 서구권. 영어
 - kind: **system** · verified: **false** (`#61 C` — 보강 증거)
 - 수집 방법: `raw.githubusercontent.com` fetch 4개. `api.github.com` **403**.
+  **★ 정정 (2026-12-07, 라운드 W50 · `#79 A`)** — 아래 *"18개 전환 파일"* 은 **틀렸다.**
+  측정: 레시피는 `01`~`38` 빈 번호 없이 **38개**이고, `33`~`35` 가 2026-10-13 이전부터 있었으며 `36` 이
+  **이 캡처 하루 전**(2026-11-08)에 들어왔으므로 **이 캡처일에 이미 36개**였다. 그리고 `SKILL.md` 색인에는
+  35개만 있다(`33`~`35` 는 참조가 끊긴 파일이다 — 그중 `35-donut-chart` 가 차트다).
+  이 판 `README`(`189f41f` 2026-10-23)에 개수를 적은 문장이 없어 **18 의 출처는 미측정**이다.
+  → `observations/2026-12-07--skill-recipes-transitions-dev-38-recipes.md`
   **★ motion-primitives 는 사실상 수집 불가** — `README.md` 가 715 B 이고 본문이 *"Visit motion-primitives.com/docs"* 다.
   문서가 **레포 밖**(자체 사이트)에 있고 그 호스트는 이 환경에서 닫혀 있다 → **아래 측정에 motion-primitives 는 「미측정」이다.**
   `skills/transitions-dev/SKILL.md` 와 18개 전환 파일도 **미수집**(`README` 가 경로를 적었을 뿐) → 전환 **값**은 재지 않았다
