@@ -18,7 +18,8 @@
 //
 // 사용:
 //   node review-board.mjs add --round <이름> --title "<화면 이름>" <시안.html ...> [--ask "물음1|물음2"] [--note "<한 줄>"]
-//                             [--width 390] [--states empty,error,many] [--no-shuffle] [--dir prototypes]
+//                             [--width 390] [--states empty,error,many] [--no-shuffle] [--base <원본.html>] [--dir prototypes]
+//   --base: 다듬기 라운드의 원본. 맨 앞에 「원본」 으로 놓고 나머지만 섞는다 (steps/C-wireframe.md 다듬기)
 //   node review-board.mjs build [--dir prototypes]     board.json 으로 다시 만든다(시안을 고친 뒤)
 //   node review-board.mjs list  [--dir prototypes]
 // 시안은 --dir 폴더 안에 있어야 한다(게시 경로에 `..` 를 쓸 수 없다).
@@ -31,7 +32,7 @@ const argv = process.argv.slice(2);
 const cmd = argv[0];
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
 const has = (k) => argv.includes(k);
-const VALUED = new Set(['--round', '--title', '--ask', '--note', '--width', '--dir', '--states']);
+const VALUED = new Set(['--round', '--title', '--ask', '--note', '--width', '--dir', '--states', '--base']);
 const positional = [];
 for (let i = 1; i < argv.length; i++) { if (VALUED.has(argv[i])) i++; else if (!argv[i].startsWith('--')) positional.push(argv[i]); }
 
@@ -61,12 +62,14 @@ if (cmd === 'add') {
   const id = opt('--round');
   const title = opt('--title');
   if (!id || !title || !positional.length) { console.error('add 에는 --round, --title, 시안 파일이 필요하다'); process.exit(2); }
-  const files = positional.map((f) => resolve(f));
+  const base = opt('--base') ? resolve(opt('--base')) : null;
+  const files = [...(base ? [base] : []), ...positional.map((f) => resolve(f))];
   const missing = files.filter((f) => !existsSync(f));
   if (missing.length) { console.error(`시안 파일 없음: ${missing.join(', ')}`); process.exit(1); }
   const outside = files.filter((f) => rel(f).startsWith('..'));
   if (outside.length) { console.error(`시안이 ${rel(DIR) || DIR} 밖에 있다: ${outside.join(', ')}. --dir 를 시안이 있는 폴더로 준다`); process.exit(1); }
-  const order = has('--no-shuffle') ? files : shuffle(files);
+  const rest = base ? files.slice(1) : files;
+  const order = [...(base ? [base] : []), ...(has('--no-shuffle') ? rest : shuffle(rest))];
   const round = {
     id: id.replace(/[^\w.-]+/g, '-'),
     title,
@@ -75,7 +78,12 @@ if (cmd === 'add') {
     width: +opt('--width', 390) || 390,
     states: (opt('--states', '') || '').split(',').map((s) => s.trim()).filter(Boolean),
     added: new Date().toLocaleDateString('en-CA'),
-    drafts: order.map((f, i) => ({ label: LABELS[i] ?? String(i + 1), file: rel(f) })),
+    shuffled: !has('--no-shuffle'),
+    drafts: order.map((f, i) => {
+      if (base && i === 0) return { label: '원본', file: rel(f), base: true };
+      const j = base ? i - 1 : i;
+      return { label: LABELS[j] ?? String(j + 1), file: rel(f) };
+    }),
   };
   manifest.rounds = manifest.rounds.filter((r) => r.id !== round.id);
   manifest.rounds.push(round);
@@ -220,6 +228,7 @@ function render(rs) {
   <div class="stage"><iframe id="soloFrame" title="크게 보기"></iframe></div>
 </div>
 <script>
+const nm = (d) => d.base ? '원본' : '시안 ' + d.label;
 const ROUNDS = ${payload};
 const $ = (s, el = document) => el.querySelector(s);
 const STATE_NAMES = { '': '정상', empty: '비어 있음', loading: '불러오는 중', error: '오류', partial: '일부', many: '많을 때', alldone: '다 끝냄' };
@@ -249,7 +258,7 @@ function draw() {
   const head = document.createElement('section'); head.className = 'head';
   head.innerHTML = '<h2></h2><p class="muted"></p>' + (r.asks.length ? '<ol class="asks"></ol>' : '');
   head.querySelector('h2').textContent = r.title;
-  head.querySelector('p').textContent = (r.note ? r.note + ' ' : '') + '순서는 섞었습니다. 안마다 하나를 고르고 이유를 한 줄 남긴 뒤 아래에서 제출해 주세요.';
+  head.querySelector('p').textContent = (r.note ? r.note + ' ' : '') + (r.drafts.some((d) => d.base) ? '원본은 맨 앞에 두었습니다. ' : '') + (r.shuffled === false ? '' : '시안 순서는 섞었습니다. ') + '안마다 하나를 고르고 이유를 한 줄 남긴 뒤 아래에서 제출해 주세요.';
   r.asks.forEach((a) => { const li = document.createElement('li'); li.textContent = a; head.querySelector('ol').append(li); });
   main.append(head);
   const grid = document.createElement('div'); grid.className = 'grid'; grid.style.setProperty('--col', (mode === 'phone' ? 320 : 600) + 'px');
@@ -260,14 +269,14 @@ function draw() {
       + '<span class="links"><button type="button" class="big">크게 보기</button><a target="_blank" rel="noopener">새 창</a></span></div>'
       + '<div class="frame"><iframe loading="lazy"></iframe></div>'
       + '<div class="fb"><div class="verdict" role="group" aria-label="판정"><button type="button" data-v="pick">가장 좋다</button><button type="button" data-v="ok">괜찮다</button><button type="button" data-v="no">아니다</button></div>'
-      + '<textarea placeholder="왜 그런지 한 줄 (좋은 점, 걸리는 점)" aria-label="시안 ' + d.label + ' 의견"></textarea></div>';
-    $('b', card).textContent = '시안 ' + d.label;
+      + '<textarea placeholder="왜 그런지 한 줄 (좋은 점, 걸리는 점)" aria-label="' + nm(d) + ' 의견"></textarea></div>';
+    $('b', card).textContent = nm(d);
     const f = $('iframe', card), box = $('.frame', card), a = $('a', card);
     let sv = '';
     const load = () => { f.src = urlOf(d.file, sv); a.href = urlOf(d.file, sv); };
     const sel = $('select', card);
     if (sel) { [''].concat(r.states).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = STATE_NAMES[k] || k; sel.append(o); }); sel.onchange = () => { sv = sel.value; load(); }; }
-    f.title = '시안 ' + d.label; f.style.width = w + 'px'; f.style.height = h + 'px';
+    f.title = nm(d); f.style.width = w + 'px'; f.style.height = h + 'px';
     // 실제 크기보다 키우지 않는다(휴대폰 폭 시안이 넓은 칸에서 1.2배로 부풀어 카드가 길어졌다). 남는 폭은 가운데로
     const fit = () => { const sc = Math.min(1, box.clientWidth / w); f.style.transform = 'scale(' + sc + ')'; f.style.left = Math.max(0, (box.clientWidth - w * sc) / 2) + 'px'; box.style.height = Math.round(Math.min(h * sc, mode === 'phone' ? 640 : 720)) + 'px'; };
     new ResizeObserver(fit).observe(box);
@@ -312,7 +321,7 @@ const V = { pick: '가장 좋다', ok: '괜찮다', no: '아니다', '': '고르
 function asText() {
   const r = ROUNDS.find((x) => x.id === cur), s = st(cur);
   return ['시안 보드 의견: ' + r.title + ' (' + r.id + ')']
-    .concat(r.drafts.map((d) => { const p = s.picks[d.label] || {}; return '시안 ' + d.label + ' (' + d.file + '): ' + V[p.verdict || ''] + (p.memo ? ', ' + p.memo.trim() : ''); }))
+    .concat(r.drafts.map((d) => { const p = s.picks[d.label] || {}; return nm(d) + ' (' + d.file + '): ' + V[p.verdict || ''] + (p.memo ? ', ' + p.memo.trim() : ''); }))
     .concat(s.overall ? ['전체: ' + s.overall.trim()] : []).join('\\n');
 }
 $('#copy').onclick = async () => {

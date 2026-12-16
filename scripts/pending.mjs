@@ -97,8 +97,33 @@ const briefs = existsSync(decisionsDir) ? readdirSync(decisionsDir).filter((f) =
   .map((f) => ({ file: `harness/decisions/${f}`, url: published[`harness/decisions/${f}`] ?? null })) : [];
 const unpublished = [...probes.filter((p) => !p.url).map((p) => p.file), ...briefs.filter((b) => !b.url).map((b) => b.file)];
 
+// ⑥ 로컬 주간 라운드가 실제로 돌았나 (2026-12-17). 11-30, 12-07 두 주 연속 「커밋 안 한 변경」 으로 건너뛰었는데
+// 알림 한 번으로 끝나 아무도 몰랐다. 로그(~/.design-device/logs/round-<날짜>.log)를 읽어 연속 건너뜀과 마지막 성공을 센다
+const LOGS = process.env.DESIGN_ROUND_LOGS ?? join(homedir(), '.design-device', 'logs');
+const round = (() => {
+  if (!existsSync(LOGS)) return null;
+  const runs = readdirSync(LOGS).map((f) => f.match(/^round-(\d{4}-\d{2}-\d{2})\.log$/)).filter(Boolean).sort((a, b) => a[1].localeCompare(b[1]))
+    .map((m) => {
+      const t = readFileSync(join(LOGS, m[0]), 'utf8');
+      const state = /끝 \(exit 0\)/.test(t) ? 'done' : /건너뛴다/.test(t) ? 'skip' : 'fail';
+      const why = state === 'skip' ? (t.match(/^(작업 트리에[^\n]*)/m)?.[1] ?? '') : state === 'fail' ? (t.trim().split('\n').pop() ?? '').slice(0, 80) : '';
+      return { date: m[1], state, why };
+    });
+  if (!runs.length) return null;
+  let streak = 0;
+  for (let i = runs.length - 1; i >= 0 && runs[i].state !== 'done'; i--) streak++;
+  const lastDone = [...runs].reverse().find((r) => r.state === 'done')?.date ?? null;
+  const last = runs.at(-1);
+  // 맥이 꺼져 있어 로그조차 없는 주 — 마지막 실행이 8일보다 오래됐으면 지난 월요일을 놓친 것이다
+  const missed = days(last.date) > 8;
+  return { lastDone, last, streak, missed, recent: runs.slice(-4) };
+})();
+const roundAlert = round && (round.streak || round.missed)
+  ? (round.streak ? `로컬 라운드 ${round.streak}주째 ${round.last.state === 'skip' ? '건너뜀' : '실패'}` : `로컬 라운드 ${days(round.last.date)}일째 안 돎`) + ` (마지막 성공 ${round.lastDone ?? '없음'})`
+  : '';
+
 const repos = REPOS.map((r) => ({ name: r.name, present: existsSync(dirname(dirname(r.ledger))), waiting: ledgerPending(r.ledger), week: weekWork(r) }));
-const report = { at: new Date().toISOString(), approvals, probes, unpublished, repos };
+const report = { at: new Date().toISOString(), approvals, probes, unpublished, repos, round };
 
 if (args.includes('--json')) { process.stdout.write(JSON.stringify(report, null, 2) + '\n'); process.exitCode = 0; }
 else if (args.includes('--summary')) {
@@ -108,9 +133,16 @@ else if (args.includes('--summary')) {
   if (probes.length) parts.push(`취향 측정 ${probes.map((p) => `${p.n}회차`).join('·')} 미판정`);
   if (approvals.length) parts.push(`승인 ${approvals.length}건`);
   if (unpublished.length) parts.unshift(`게시 안 된 판정 페이지 ${unpublished.length}개`);
+  if (roundAlert) parts.unshift(roundAlert);
   console.log(parts.length ? `밀린 것 — ${parts.join(' · ')}` : '밀린 것 없음');
 } else {
   console.log(`밀린 것 — ${new Date().toLocaleDateString('ko-KR')}\n`);
+  if (roundAlert) {
+    console.log(`■ ⚠️ ${roundAlert}`);
+    if (round.last.why) console.log(`  이유: ${round.last.why}`);
+    if (round.last.state === 'skip') console.log('  할 일: design 레포에서 커밋 안 한 변경을 커밋하거나 되돌린다(git status). 다음 월요일 11시에 다시 돈다. 바로 돌리려면 harness/local-round.sh');
+    console.log(`  최근: ${round.recent.map((r) => `${r.date.slice(5)} ${({ done: '성공', skip: '건너뜀', fail: '실패' })[r.state]}`).join(' · ')}\n`);
+  } else if (round) console.log(`■ 로컬 라운드: 마지막 성공 ${round.lastDone}\n`);
   console.log(`■ 승인 대기 ${approvals.length}건`);
   for (const a of approvals) console.log(`  #${a.id} (${a.raised}) ${a.title.slice(0, 80)}`);
   console.log(`\n■ 취향 측정기 미판정 ${probes.length}개`);

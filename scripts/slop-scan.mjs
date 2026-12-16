@@ -435,7 +435,28 @@ function collectPerFile(acc, text, rel, ext) {
       } else if (SPIN.test(sel) || SPIN.test(kf)) continue;
       loops.push(sel.slice(0, 40));
     }
-    for (const m of src.matchAll(/iterations\s*:\s*Infinity|repeat\s*:\s*-1/g)) loops.push(`스크립트 ${m[0].replace(/\s+/g, '')}`);
+    // 계속 도는 것을 적는 방언은 여럿이다 (2026-W51 실측 — 레지스트리 조건은 「계속 움직이는 것」 이고 방언을 가리지 않는다).
+    //   WAAPI  `iterations: Infinity`   · GSAP `repeat: -1`
+    //   motion / framer-motion  `repeat: Infinity`  ← 리액트에서 가장 많이 쓰는 꼴인데 옛 코드가 못 봤다
+    //   리액트 인라인 스타일  `animationIterationCount: 'infinite'`
+    //   RN  `Animated.loop(...)`
+    // 대조군 쌍으로 확인했다: 같은 띠를 GSAP 로 적으면 1건, motion 으로 적으면 **0건**이었다.
+    for (const m of src.matchAll(/iterations\s*:\s*Infinity|repeat\s*:\s*(?:-1|Infinity)|animationIterationCount\s*:\s*["'`]?infinite|Animated\s*\.\s*loop\s*\(/g))
+      loops.push(`스크립트 ${m[0].replace(/\s+/g, '')}`);
+
+    // Tailwind 임의값 애니메이션 — `animate-[marquee_20s_linear_infinite]`.
+    // `infinite` 라는 말이 **글자로 있는데도** 위의 CSS 검사가 못 봤다: 그 검사는 `{ … }` 안을 보고
+    // 유틸리티는 중괄호가 없다. 유틸리티는 마크업에 직접 적히므로 **쓰임은 확인된 것**이고,
+    // 세 질문 중 나머지 둘만 본다 (#71 A): 무엇이 움직이게 하나 · 기다림을 알리는가.
+    // ★ 경계를 `\b` 로 적으면 안 된다 — 밑줄이 \w 라 `linear_infinite` 에서 경계가 서지 않는다(첫 판이 그래서 0건이었다).
+    //   그리고 `$` 로도 안 된다 — 값 뒤에 오는 것은 문자열 끝이 아니라 `]` 다(둘째 판이 그래서 0건이었다).
+    for (const m of srcDec.matchAll(/(?:(hover|focus|focus-visible|group-hover|active|motion-safe)\s*:\s*)?animate-\[([^\]]*(?<![a-z0-9])infinite(?![a-z0-9])[^\]]*)\]/gi)) {
+      if (m[1]) continue;                       // 마우스나 손이 움직이게 한다
+      if (SPIN.test(m[2])) continue;            // 기다림을 알린다 (animate-[spin_1s_linear_infinite])
+      const tag = (srcDec.match(new RegExp(`<[a-zA-Z][^>]*${reEsc(m[0])}[^>]*>`)) ?? [''])[0];
+      if (/\brole\s*=\s*["'](?:status|progressbar)["']|\baria-busy\b/i.test(tag)) continue;
+      loops.push(`유틸리티 ${m[0].slice(0, 36)}`);
+    }
     if (loops.length) {
       const reduceOk = reduceReal;   // 문자열이 아니라 실제 대응 (#81 A)
       const stopOk = /animation-play-state\s*:\s*paused|\.pause\(\)|\.cancel\(\)|\.kill\(\)/i.test(src)
