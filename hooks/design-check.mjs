@@ -45,7 +45,7 @@ if (file.startsWith(ROOT)) ok();
 
 const ext = extname(file);
 const rel = relative(cwd, file);
-const CODE = new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx', '.html']);
+const CODE = new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx', '.html', '.vue', '.svelte', '.astro']);
 if (!CODE.has(ext)) ok();
 
 const run = (script, args) => {

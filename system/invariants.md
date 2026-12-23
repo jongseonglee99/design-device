@@ -128,7 +128,7 @@
 **취향 기준점 적용 범위**: 토스의 **구조적 교훈만** 가져온다 — 초점 규율, 부드러운 표면,
 한색 중립. 여백·타이포 크기까지 따라가면 밀도 요구와 충돌한다 (`taste-anchor.md`).
 
-근거: `30days`, `AI team builder PJ`, `wantospeak-system` 세 레포가 독립적으로 동일하게 진술.
+근거: `30days`, `AI team builder PJ`, `제품 D` 세 레포가 독립적으로 동일하게 진술.
 
 ## II-2. `consumer` — 소비자 앱
 
@@ -232,7 +232,7 @@ components/screens/  도메인 화면
 | 30days | `consumer` | Espresso Dark — 따뜻한 갈색 다크, primary `#e8433c`, Syne+Outfit | 맨해튼 카페 바리스타 시뮬레이션 |
 | Seemilar 워크툴 | `tool` | Signal — 딥퍼플 다크 사이드바 + 쿨 라이트 콘텐츠, `#8B5CF6` | 회사 소개서 추출 브랜드 |
 | AI team builder | `tool` | 미확정 (보라·인디고 명시적 배제) | 비개발자용 작업 도구 |
-| wantospeak | `tool` | Light 기본, slate 계열 | 인쇄·캡처 가독성 |
+| 제품 D | `tool` | Light 기본, slate 계열 | 인쇄·캡처 가독성 |
 
 ---
 

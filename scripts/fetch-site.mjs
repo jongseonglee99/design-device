@@ -49,11 +49,10 @@ writeFileSync(join(outDir, 'page.html'), html);
 
 // 인라인 <style> + 외부 stylesheet
 let css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
-const origin = new URL(url).origin;
 const links = [...html.matchAll(/<link[^>]+href="([^"]+\.css[^"]*)"/gi)].map((m) => m[1]).slice(0, MAX_CSS);
 const fetched = [];
 for (const href of links) {
-  const abs = href.startsWith('//') ? `https:${href}` : href.startsWith('http') ? href : new URL(href, origin).href;
+  const abs = href.startsWith('//') ? `https:${href}` : href.startsWith('http') ? href : new URL(href, url).href; // 상대 경로는 페이지 주소 기준 (W52: 사이트 뿌리 기준이라 하위 폴더 사이트의 CSS 를 못 받았다)
   const r = await get(abs);
   if (r.ok) { css += '\n' + r.body; fetched.push({ href: abs, bytes: r.body.length }); }
 }

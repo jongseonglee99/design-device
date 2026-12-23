@@ -5,7 +5,7 @@
 >
 > **출처 표기** — `[✓교차확인]` 은 내 초안과 기존 레포의 안티패턴 목록
 > (`30days/docs/UI_GUIDE.md`, `AI team builder PJ/docs/UI_GUIDE.md`,
-> `wantospeak-system/docs/UI_GUIDE.md`, `web-poc/scripts/check-antipatterns.mjs`)이
+> `제품 D/docs/UI_GUIDE.md`, `web-poc/scripts/check-antipatterns.mjs`)이
 > **독립적으로 일치한** 항목이다. 나머지는 아직 한쪽 근거만 있다.
 >
 > 기존 레포 목록은 grep 기반 문자열 블록리스트라 토큰 이름을 바꾸거나 임의 hex를 쓰면

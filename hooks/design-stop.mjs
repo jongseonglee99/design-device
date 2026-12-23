@@ -30,7 +30,7 @@
 //     「생성은 자유롭게, 검증은 엄격하게」(#49) 와 반대다. 마지막 편집이 서브에이전트(`agent_id`)이고
 //     서브에이전트·워크플로가 아직 돌고 있으면(`background_tasks`) 미룬다 — 끝난 뒤의 Stop 이 한 번 묻는다.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync } from 'node:fs';
 import { join, dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ledgerFile, insideProject, projectDir, liveReceiptsFor, readReceipts } from './_ledger.mjs';
@@ -94,7 +94,30 @@ for (const p of edited) {
   modeOf.set(p, conf.mode);
 }
 
-if (!needsReceipt.length) process.exit(0);
+// ⑥ **구현이 끝나면 QA 로 잇는다** (2026-12-23, 사용자: "자연스럽게 구현 이후 QA까지 진행하는거로").
+// 화면 코드를 고쳤고 그 뒤로 QA 를 한 적이 없으면 한 번 알린다. 만드는 도중에 되풀이해 막으면 끄게 되므로
+// 한 세션에서 한 시간에 한 번만 묻고, 서브에이전트가 도는 동안은 묻지 않는다. 끄기: design.config.json 의 "qa": false
+const SCREEN = /\.(tsx|jsx|vue|svelte|astro)$/i, NOT_SCREEN = /(^|\/)(prototypes|node_modules|tests?|__tests__|e2e|stories|\.storybook|scripts)\/|\.(test|spec|stories)\./i;
+const HOUR = 60 * 60 * 1000;
+let asked = 0;
+for (const l of readFileSync(ledger, 'utf8').split('\n')) if (l.includes('"qaAsked"')) { try { asked = Math.max(asked, Date.parse(JSON.parse(l).qaAsked) || 0); } catch { /* 깨진 줄 */ } }
+const screens = edited.filter((p) => SCREEN.test(p) && !NOT_SCREEN.test(relative(cwd, p))).filter((p) => { const c = findConfig(p); return c && c.hook !== false && c.qa !== false; });
+let qaNote = '';
+if (screens.length && !generating && Date.now() - asked > HOUR) {
+  const last = Math.max(...screens.map((p) => Date.parse(lastEdit.get(p).at) || 0));
+  const done = (g) => readReceipts(payload).some((r) => r.gate === g && Date.parse(r.at) > last);
+  if (!done('qa-walk') || !done('qa-sheet')) {
+    const dev = fileURLToPath(new URL('..', import.meta.url));
+    qaNote = `[design-device] 화면 코드 ${screens.length}개를 고쳤고 그 뒤로 QA 를 하지 않았다: ${screens.slice(0, 5).map((p) => relative(cwd, p)).join(', ')}${screens.length > 5 ? ` 외 ${screens.length - 5}개` : ''}\n`
+      + `구현이 끝났으면 이어서 한다. 절차: ${join(dev, 'qa', 'QA.md')} 를 읽는다.\n`
+      + `  돌아다니며 누르기: node ${join(dev, 'scripts', 'gate.mjs')} qa-walk --url <개발 서버> --target . --ledger docs/qa-ledger.json\n`
+      + `  손 점검표: node ${join(dev, 'qa', 'sheet.mjs')} new docs/qa/<화면>.md (작은 고침이면 --quick)\n`
+      + `아직 만드는 중이거나 띄울 수 없으면 그렇다고 사용자에게 한 줄로 말하고 끝낸다. 이 안내는 한 시간에 한 번만 뜬다. 끄기: design.config.json 에 "qa": false\n`;
+    try { appendFileSync(ledger, JSON.stringify({ qaAsked: new Date().toISOString() }) + '\n'); } catch { /* 못 적으면 다시 물을 뿐이다 */ }
+  }
+}
+
+if (!needsReceipt.length) { if (qaNote) { process.stderr.write(qaNote); process.exit(2); } process.exit(0); }
 
 // ★ **왜 없는지를 파일마다 말한다** (2026-10-12 — control_tower 에서 두 번 「훅이 틀렸다」고 의심받았다).
 // 두 번째는 훅이 맞았다: 08:52 에 잰 뒤 PR 여섯 개·브랜치 전환을 거치며 내용이 바뀌었다.
@@ -132,6 +155,6 @@ process.stderr.write(
   + cmds.map((c) => `  ${c}`).join('\n') + '\n'
   + `  (렌더까지 잴 때: node ${q(GATE)} measure-render <파일>)\n\n`
   + `영수증은 파일이 바뀌면 만료된다 — 재고 나서 고쳤다면 다시 재야 한다.\n`
-  + `이 요구를 끄려면 design.config.json 에 "receipts": false 를 적는다.\n`,
+  + `이 요구를 끄려면 design.config.json 에 "receipts": false 를 적는다.\n${qaNote ? `\n${qaNote}` : ''}`,
 );
 process.exit(2);

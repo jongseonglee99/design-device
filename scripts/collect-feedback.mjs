@@ -67,6 +67,7 @@ const ledger = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf
 ledger.seenPicks ??= [];
 ledger.seenFields ??= [];
 ledger.seenMemos ??= [];
+ledger.seenQa ??= [];
 
 // ─── ① DECISIONS.md 의 새 결정 — 전부. 디자인 어휘가 있는 것만 ★ ───
 const DESIGN_RE = /(디자인|design|UI_GUIDE|토큰|token|globals\.css|design-kit|와이어프레임|색|타이포|그림자|폰트|접근성|대비)/i;
@@ -291,8 +292,16 @@ for (const f of mdFiles()) {
   memos.push({ file: f, key, title, lines: text.split('\n').length, points });
 }
 
-const report = { repo: name, decisions, commits, drift, copies, stale, prd, picks, fields, memos };
-const pending = decisions.length + commits.length + picks.length + fields.length + copies.length + stale.length + memos.length;
+// ─── ⑨ QA 장부에서 사람이 찾은 문제 (2026-12-23) ───
+// 기계가 놓쳐 사용자나 손 점검이 찾은 것이다. 점검표에 자리가 없는 것은 새 항목 후보다. 사례 장부(harness/qa-cases/)로 옮긴다.
+const qa = [];
+for (const f of [conf.qa?.ledger, 'docs/qa-ledger.json'].filter(Boolean).slice(0, 1)) {
+  let items = {}; try { items = JSON.parse(readFileSync(join(REPO, f), 'utf8')).items ?? {}; } catch { continue; }
+  for (const [key, p] of Object.entries(items)) if (p.by !== 'walk' && !ledger.seenQa.includes(key)) qa.push({ key, check: p.check ?? null, by: p.by, route: p.route, msg: p.msg, status: p.status });
+}
+
+const report = { repo: name, decisions, commits, drift, copies, stale, prd, picks, fields, memos, qa };
+const pending = decisions.length + commits.length + picks.length + fields.length + copies.length + stale.length + memos.length + qa.length;
 // 파이프에서 64KB 를 넘으면 `process.exit` 가 출력을 자른다(gate 에서 겪은 것 — 2026-10-30 회수 JSON 이 잘렸다). 다 쓴 뒤에 끝낸다.
 if (asJson) { process.stdout.write(JSON.stringify(report, null, 2) + '\n', () => process.exit(pending ? 1 : 0)); }
 else {
@@ -345,12 +354,17 @@ if (memos.length) {
     for (const pt of m.points) console.log(`     ${pt}`);
   }
 }
+if (qa.length) {
+  console.log(`\n── QA 에서 사람이 찾은 문제 ${qa.length}건 (docs/qa-ledger.json). 사례 장부 harness/qa-cases/ 로 옮긴다 ──`);
+  for (const x of qa) console.log(`  ${x.check ? x.check : '점검표에 자리 없음(새 항목 후보)'}  ${x.by === 'user' ? '사용자' : '손 점검'}  ${x.route} ${x.msg}`);
+}
 if (!pending && drift.clean) console.log('\n새 항목 없음.');
 else console.log(`\n확인 후 원장에 기록: node scripts/collect-feedback.mjs ${target} --ack`);
 
 if (args.includes('--ack')) {
   ledger.seenDecisions.push(...decisions.map((d) => d.id));
   ledger.seenCommits.push(...commits.map((c) => c.sha));
+  ledger.seenQa.push(...qa.map((x) => x.key));
   ledger.seenMemos.push(...memos.map((m) => m.key));   // 내용이 바뀌면 지문이 달라져 다시 올라온다
 
   // ④ 유효한 판정만 층 B 원장에 덧붙인다. 무효(①②③)는 **seen 으로도 기록하지 않는다** —
