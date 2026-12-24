@@ -42,6 +42,7 @@ const GATES = {
   'validate-screen': 'validate-screen.mjs',
   'measure-render': 'measure-render.mjs',
   'qa-walk': '../qa/walk.mjs',      // 구현 뒤 돌아다니며 눌러 보기
+  'qa-phone': '../qa/phone.mjs',    // 폰 앱을 가상 폰에서 눌러 보기
   'qa-sheet': '../qa/sheet.mjs',    // 손 점검표가 다 찼나
 };
 
@@ -134,10 +135,10 @@ process.stdout.write(out);
 
 const exit = r.status ?? 1;
 // QA 는 파일이 아니라 떠 있는 앱을 본다. 파일 해시 대신 **언제 했나**를 남기고, Stop 은 마지막 화면 편집보다 뒤인지를 본다.
-// 일부만 본 것(--only), 재지 못한 것, 빈칸이 남은 점검표는 했다고 적지 않는다.
+// 일부만 본 것(--only, --fast), 재지 못한 것, 빈칸이 남은 점검표는 했다고 적지 않는다.
 if (name.startsWith('qa-')) {
-  const part = rest.includes('--only'), blank = name === 'qa-sheet' && (rest[0] !== 'check' || exit !== 0), un = /\*\*미측정\*\*|"measured":\s*false/.test(out) || exit === 2;
-  if (part || blank || un) { if (rest[0] !== 'new') console.error(`gate: ${name} 를 다 하지 않아 기록을 남기지 않는다${part ? '(--only 로 일부만 봤다)' : ''}.`); }
+  const part = rest.includes('--only') || rest.includes('--fast'), blank = name === 'qa-sheet' && (rest[0] !== 'check' || exit !== 0), un = /\*\*미측정\*\*|"measured":\s*false/.test(out) || exit === 2;
+  if (part || blank || un) { if (rest[0] !== 'new') console.error(`gate: ${name} 를 다 하지 않아 기록을 남기지 않는다${part ? '(--only 나 --fast 로 일부만 봤다)' : ''}.`); }
   else { let v = null; try { v = JSON.parse(readFileSync(join(ROOT, '.claude-plugin/plugin.json'), 'utf8')).version; } catch { /* 버전 없음 */ } writeReceipt({ gate: name, args: rest, exit, files: [], values: measured(out), device: v }); }
   process.exit(exit);
 }

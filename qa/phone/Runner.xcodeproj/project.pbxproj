@@ -1,0 +1,20 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1; classes = {}; objectVersion = 56; rootObject = DD0000000000000000000001;
+	objects = {
+		DD0000000000000000000005 = {isa = PBXBuildFile; fileRef = DD0000000000000000000004; };
+		DD0000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Runner.swift; sourceTree = "<group>"; };
+		DD0000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhoneQA.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD0000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		DD0000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		DD0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (DD0000000000000000000005); runOnlyForDeploymentPostprocessing = 0; };
+		DD0000000000000000000002 = {isa = PBXGroup; children = (DD0000000000000000000004, DD0000000000000000000003); sourceTree = "<group>"; };
+		DD0000000000000000000003 = {isa = PBXGroup; children = (DD0000000000000000000006); name = Products; sourceTree = "<group>"; };
+		DD000000000000000000000A = {isa = PBXNativeTarget; buildConfigurationList = DD0000000000000000000010; buildPhases = (DD0000000000000000000007, DD0000000000000000000008, DD0000000000000000000009); buildRules = (); dependencies = (); name = PhoneQA; productName = PhoneQA; productReference = DD0000000000000000000006; productType = "com.apple.product-type.bundle.ui-testing"; };
+		DD0000000000000000000001 = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600; }; buildConfigurationList = DD000000000000000000000F; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = DD0000000000000000000002; productRefGroup = DD0000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (DD000000000000000000000A); };
+		DD000000000000000000000D = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+		DD000000000000000000000E = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_IDENTITY = "-"; CODE_SIGN_STYLE = Manual; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = "design-device.phone-qa"; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		DD000000000000000000000F = {isa = XCConfigurationList; buildConfigurations = (DD000000000000000000000D); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		DD0000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (DD000000000000000000000E); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+	};
+}

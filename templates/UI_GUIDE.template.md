@@ -87,8 +87,9 @@
 
 ```css
 word-break: keep-all;
-overflow-wrap: anywhere;   /* 짝으로 반드시 함께 — 단독 사용 시 좁은 뷰포트 오버플로 */
+overflow-wrap: break-word;   /* 짝으로 반드시 함께. anywhere 는 표와 나란한 칸에서 금액을 쪼갠다 */
 ```
+- **금액, 날짜, 시각, 전화번호는 한 덩어리**: `white-space: nowrap`. 좁아서 넘치면 칸을 세로로 쌓는다
 - **제목은 뜻 덩어리로 묶는다**: 「세 번의 저녁」 같은 말은 `white-space:nowrap` 덩어리로 (`#69 A`)
 - **한·영 서체 분리**: `--font-ko` / `--font-en`. 숫자·영문 라벨에 라틴 전용 서체
 - **자간·행간은 크기의 함수**. 상수 금지. 반드시 크기 토큰과 1:1 토큰화

@@ -6,6 +6,7 @@
 //
 //   node qa/sheet.mjs new docs/qa/S04.md --title "S04 할 일" [--quick] [--ledger docs/qa-ledger.json]
 //        --quick  작은 고침일 때 핵심 항목만. 새 화면이면 붙이지 않는다
+//        --phone  폰 앱. 가상 폰 검사가 못 보는 것(실패했을 때, 불러오는 동안, 두 번 누르기)까지 손으로 본다
 //   node qa/sheet.mjs check docs/qa/S04.md [--ledger docs/qa-ledger.json]    빈칸이 있으면 1
 //   node qa/sheet.mjs add --ledger docs/qa-ledger.json --by user --route /todo --msg "뒤로 갈 길이 없다" [--check nav-back]
 //   node qa/sheet.mjs accept --ledger docs/qa-ledger.json <열쇠> "두기로 한 까닭"
@@ -15,18 +16,20 @@ import { readLedger, saveLedger } from './_ledger.mjs';
 
 const argv = process.argv.slice(2), cmd = argv[0];
 const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
-const rest = []; for (let i = 1; i < argv.length; i++) { if (argv[i] === '--quick') continue; if (argv[i].startsWith('--')) { i++; continue; } rest.push(argv[i]); }
+const rest = []; for (let i = 1; i < argv.length; i++) { if (['--quick', '--phone'].includes(argv[i])) continue; if (argv[i].startsWith('--')) { i++; continue; } rest.push(argv[i]); }
 const items = JSON.parse(readFileSync(join(import.meta.dirname, 'checklist.json'), 'utf8')).items;
 const now = new Date().toLocaleDateString('sv-SE'), RESULT = ['통과', '문제', '해당 없음', '못 봄'];
+/** 손으로 볼 항목인가. 폰 앱에서는 웹 검사가 보던 것 가운데 가상 폰 검사가 못 보는 것도 손으로 본다 */
+const byHand = (i, app) => i.how === 'hand' || (app && i.how === 'walk' && !i.phone && !i.web);
 const ledgerFile = flag('--ledger') && resolve(flag('--ledger'));
-const usage = () => { console.error('사용: node qa/sheet.mjs new|check <파일.md> [--quick] [--title 이름] [--ledger docs/qa-ledger.json]\n      node qa/sheet.mjs add --ledger <장부> --by user|hand --route <경로> --msg <문제> [--check <항목>]\n      node qa/sheet.mjs accept --ledger <장부> <열쇠> <까닭>'); process.exit(2); };
+const usage = () => { console.error('사용: node qa/sheet.mjs new|check <파일.md> [--quick] [--phone] [--title 이름] [--ledger docs/qa-ledger.json]\n      node qa/sheet.mjs add --ledger <장부> --by user|hand --route <경로> --msg <문제> [--check <항목>]\n      node qa/sheet.mjs accept --ledger <장부> <열쇠> <까닭>'); process.exit(2); };
 
 if (cmd === 'new') {
   const file = rest[0]; if (!file) usage(); const out = resolve(file);
   if (existsSync(out)) { console.error(`이미 있다: ${file}. 덮어쓰지 않는다.`); process.exit(2); }
-  const pick = items.filter((i) => i.how === 'hand' && (!argv.includes('--quick') || i.core));
+  const pick = items.filter((i) => byHand(i, argv.includes('--phone')) && (!argv.includes('--quick') || i.core));
   const again = ledgerFile && existsSync(ledgerFile) ? Object.entries(readLedger(ledgerFile).items).filter(([, p]) => p.by !== 'walk' && p.status === 'open') : [];
-  const L = [`# QA 점검표: ${flag('--title') ?? file.replace(/^.*\/|\.md$/g, '')}`, '', `만든 날: ${now}`, `종류: ${argv.includes('--quick') ? '핵심 항목만(작은 고침)' : '전체'}`, '',
+  const L = [`# QA 점검표: ${flag('--title') ?? file.replace(/^.*\/|\.md$/g, '')}`, '', `만든 날: ${now}`, `종류: ${argv.includes('--quick') ? '핵심 항목만(작은 고침)' : '전체'}${argv.includes('--phone') ? ', 폰 앱' : ''}`, '',
     `결과에는 ${RESULT.join(', ')} 가운데 하나를 적는다. "본 것" 에는 실제로 무엇을 눌러 무엇이 나왔는지 적는다. 생각으로만 확인한 것은 "못 봄" 이다.`, ''];
   if (again.length) { L.push('## 지난번에 남은 문제', ''); for (const [k, p] of again) L.push(`### 다시:${k}`, `문제: ${p.route} ${p.msg}`, '결과:', '본 것:', ''); }
   let area = null;
@@ -37,7 +40,7 @@ if (cmd === 'new') {
 } else if (cmd === 'check') {
   const file = rest[0]; if (!file || !existsSync(file)) usage();
   const blocks = readFileSync(file, 'utf8').split(/^### /m).slice(1).map((b) => { const get = (n) => (b.match(new RegExp(`^${n}:[ \\t]*(.*)$`, 'm'))?.[1] ?? '').trim(); const id = b.startsWith('다시:') ? b.split('\n')[0].trim() : b.split(/\s/)[0]; return { id, r: get('결과'), note: get('본 것'), msg: get('문제') }; });
-  const bad = []; const need = items.filter((i) => i.how === 'hand' && (i.core || /^종류: 전체/m.test(readFileSync(file, 'utf8')))).map((i) => i.id);
+  const bad = []; const app = /^종류: .*폰 앱/m.test(readFileSync(file, 'utf8')), need = items.filter((i) => byHand(i, app) && (i.core || /^종류: 전체/m.test(readFileSync(file, 'utf8')))).map((i) => i.id);
   for (const id of need) if (!blocks.some((b) => b.id === id)) bad.push(`${id}: 항목이 지워졌다`);
   const same = new Map();
   for (const b of blocks) {

@@ -32,11 +32,28 @@ node <장치>/scripts/gate.mjs qa-walk --url http://localhost:3000 --target . --
 
 뒤로 가기 단추는 첫 화면을 뺀 모든 화면에 있어야 한다. 일부러 두지 않는 화면은 `noBack` 에 까닭을 적는다.
 
+## 2-1. 폰 앱이면 가상 폰에서 누른다 (기계)
+
+```bash
+node <장치>/scripts/gate.mjs qa-phone --app <가상 폰용 빌드.app> --target . --ledger docs/qa-ledger.json --shots <임시 폴더>
+# 앱에 넘길 인자: --args "-Demo,today"   띄운 뒤 열 주소: --open myapp://orders   일부만 빨리: --fast
+```
+
+아이폰 가상 폰용 `.app` 이면 무엇으로 만들었든 띄운다. 다만 실제 앱으로 확인한 것은 Swift 앱뿐이다. React Native 와 Flutter 앱에서 처음 돌리면 지적마다 스크린숏과 견주고, 잘못 짚은 것은 장치에 알린다. Expo 는 `npx expo run:ios` 가 만든다. 맥과 Xcode 가 있어야 하고 다른 도구는 필요 없다. QA 전용 가상 폰("디자인 장치 QA 1")을 따로 만들어 쓰고 사용자가 쓰던 가상 폰은 건드리지 않는다.
+뒤로 가기 단추와 옆으로 밀어 돌아가기, 반응 없는 단추, 누르면 꺼지는 앱, 누를 자리, 폰 자판이 가리는 칸과 단추, 폰 글자를 키웠을 때, 어두운 화면, 대비를 본다.
+
+**웹 검사와 다른 점 하나. 앱이 서버로 보내는 요청을 막지 못한다.** 그래서 시험 서버나 예시 자료로 만든 앱에만 돌린다. 저장, 제출, 완료, 스위치, 삭제, 결제로 보이는 것은 누르지 않고 목록으로 알린다. 시험 자료라서 눌러도 되면 `--allow-writes`.
+로그인이 필요한 앱은 로그인 화면만 재고 끝난다. 출력의 화면 수를 보고, 예시 자료로 뜨는 인자나 주소가 없으면 만들지 사용자에게 묻는다.
+`design.config.json` 의 `"qa": { "phone": { "app": "ios/build/…/MyApp.app" } }` 에 적어 두면 `--app` 을 빼도 된다.
+화면 수에 따라 2~5분 걸리고, 가상 폰이 켜지는 첫 1분은 맥이 바쁘다. 고치면서 되풀이할 때는 `--keep` 으로 켜 둔다. 마지막 줄에 "다 보지 못했다" 가 나오면 `--seconds` 를 늘려 다시 돌린다.
+안드로이드 앱(.apk)은 보지 못한다. 안드로이드만 있는 앱이면 "미측정" 이고, 손 점검표 전체를 진짜 폰에서 한다.
+
 ## 3. 손으로 본다
 
 ```bash
 node <장치>/qa/sheet.mjs new docs/qa/<화면>.md --title "<화면>" --ledger docs/qa-ledger.json   # 새 화면
 node <장치>/qa/sheet.mjs new docs/qa/<화면>.md --quick --ledger docs/qa-ledger.json              # 작은 고침
+# 폰 앱이면 둘 다 --phone 을 붙인다. 가상 폰 검사가 못 보는 것(실패했을 때, 불러오는 동안, 두 번 누르기)이 손 항목으로 더 나온다
 # 채운 뒤
 node <장치>/scripts/gate.mjs qa-sheet check docs/qa/<화면>.md --ledger docs/qa-ledger.json
 ```
@@ -59,5 +76,6 @@ node <장치>/scripts/gate.mjs qa-sheet check docs/qa/<화면>.md --ledger docs/
 
 ## 못 보는 것
 
-폰 앱(React Native)의 화면은 이 검사가 띄우지 못한다. 웹으로 띄울 수 있으면 그렇게 재고, 아니면 3번 전체를 시뮬레이터나 진짜 폰에서 한다.
+폰 앱을 웹으로 띄워 재고 통과라고 하지 않는다. 그렇게 잰 여덟 화면이 "문제없음" 이었는데 실제로는 글자가 단추에 가려 있었다. 2-1 로 잰다.
+진짜 폰에서만 나는 문제(카메라, 알림, 느린 기기, 앱 안 브라우저)는 가상 폰으로도 알 수 없다.
 글의 뜻이 맞는지, 계산이 맞는지, 보낸 것이 정말 갔는지는 기계가 모른다. 그래서 3번이 있다.

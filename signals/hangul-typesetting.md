@@ -49,17 +49,26 @@
 
 ---
 
-## 1. 줄바꿈 — `word-break: keep-all` + `overflow-wrap: anywhere`
+## 1. 줄바꿈 — `word-break: keep-all` + `overflow-wrap: break-word`, 숫자는 한 덩어리
 
 한국어는 **어절 단위**로 줄바꿈해야 한다. 기본값은 어절 중간을 끊는다.
 
 ```css
 word-break: keep-all;
-overflow-wrap: anywhere;   /* 짝으로 반드시 함께 */
+overflow-wrap: break-word;   /* 짝으로 반드시 함께. anywhere 는 쓰지 않는다 */
+```
+```css
+.num{white-space:nowrap; font-variant-numeric:tabular-nums}   /* 금액, 날짜, 시각, 전화번호, 개수와 단위 */
 ```
 
 **트레이드오프**: `keep-all` 단독은 좁은 뷰포트에서 긴 어절이 안 쪼개져 오버플로를 만든다.
-`overflow-wrap: anywhere`가 그 탈출구다. 하나만 쓰면 안 된다.
+`overflow-wrap: break-word` 가 그 탈출구다(정말 안 들어갈 때만 끊는다). 하나만 쓰면 안 된다.
+
+**`anywhere` 에서 바꿨다 (승인 `#118 A`, 2026-12-23).** `anywhere` 는 칸의 최소 폭을 글자 하나로 계산하게 해서, 표나 나란한 칸(flex, grid)이
+글자 하나 폭까지 줄어든다. 한 소비 레포에서 금액이 두 줄로 쪼개졌다. 현장 5곳도 전부 `break-word` 였다(아래 W44 재관측).
+
+**대신 넘칠 수 있다.** 아주 좁은 칸에서는 어절이 칸을 밀어낸다. 그때는 `anywhere` 로 되돌리지 말고 칸을 세로로 쌓거나(`flex-wrap`, 한 줄 grid),
+`minmax(0,1fr)` 과 함께 넘치는 것만 옆으로 밀게 한다. 넘친 곳과 쪼개진 숫자는 `measure-render` 와 `qa/walk.mjs` 가 잡는다.
 
 관측 5/5: lifeplanet · poscoflow · masstige (gdweb) · **toss.im · kakaocorp.com**
 

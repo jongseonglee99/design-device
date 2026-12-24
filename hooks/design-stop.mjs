@@ -97,7 +97,9 @@ for (const p of edited) {
 // ⑥ **구현이 끝나면 QA 로 잇는다** (2026-12-23, 사용자: "자연스럽게 구현 이후 QA까지 진행하는거로").
 // 화면 코드를 고쳤고 그 뒤로 QA 를 한 적이 없으면 한 번 알린다. 만드는 도중에 되풀이해 막으면 끄게 되므로
 // 한 세션에서 한 시간에 한 번만 묻고, 서브에이전트가 도는 동안은 묻지 않는다. 끄기: design.config.json 의 "qa": false
-const SCREEN = /\.(tsx|jsx|vue|svelte|astro)$/i, NOT_SCREEN = /(^|\/)(prototypes|node_modules|tests?|__tests__|e2e|stories|\.storybook|scripts)\/|\.(test|spec|stories)\./i;
+const SCREEN = /\.(tsx|jsx|vue|svelte|astro)$|(Screen|View|Page)\.swift$|_(screen|page|view)\.dart$/i, NOT_SCREEN = /(^|\/)(prototypes|node_modules|tests?|__tests__|e2e|stories|\.storybook|scripts)\/|\.(test|spec|stories)\./i;
+/** 폰 앱의 화면인가. 가장 가까운 package.json 이 react-native 나 expo 를 쓰면 그렇다(웹과 앱이 한 레포에 있어도 갈린다) */
+const isPhone = (p) => { if (/\.(swift|dart)$/i.test(p)) return true; for (let d = dirname(p); d.startsWith(cwd); d = dirname(d)) { const f = join(d, 'package.json'); if (existsSync(f)) { try { const j = JSON.parse(readFileSync(f, 'utf8')), k = { ...j.dependencies, ...j.devDependencies }; return Boolean(k['react-native'] || k.expo); } catch { return false; } } if (d === cwd) break; } return false; };
 const HOUR = 60 * 60 * 1000;
 let asked = 0;
 for (const l of readFileSync(ledger, 'utf8').split('\n')) if (l.includes('"qaAsked"')) { try { asked = Math.max(asked, Date.parse(JSON.parse(l).qaAsked) || 0); } catch { /* 깨진 줄 */ } }
@@ -106,12 +108,14 @@ let qaNote = '';
 if (screens.length && !generating && Date.now() - asked > HOUR) {
   const last = Math.max(...screens.map((p) => Date.parse(lastEdit.get(p).at) || 0));
   const done = (g) => readReceipts(payload).some((r) => r.gate === g && Date.parse(r.at) > last);
-  if (!done('qa-walk') || !done('qa-sheet')) {
+  const app = screens.some(isPhone), web = screens.some((p) => !isPhone(p));
+  if ((web && !done('qa-walk')) || (app && !done('qa-phone')) || !done('qa-sheet')) {
     const dev = fileURLToPath(new URL('..', import.meta.url));
     qaNote = `[design-device] 화면 코드 ${screens.length}개를 고쳤고 그 뒤로 QA 를 하지 않았다: ${screens.slice(0, 5).map((p) => relative(cwd, p)).join(', ')}${screens.length > 5 ? ` 외 ${screens.length - 5}개` : ''}\n`
       + `구현이 끝났으면 이어서 한다. 절차: ${join(dev, 'qa', 'QA.md')} 를 읽는다.\n`
-      + `  돌아다니며 누르기: node ${join(dev, 'scripts', 'gate.mjs')} qa-walk --url <개발 서버> --target . --ledger docs/qa-ledger.json\n`
-      + `  손 점검표: node ${join(dev, 'qa', 'sheet.mjs')} new docs/qa/<화면>.md (작은 고침이면 --quick)\n`
+      + (web ? `  돌아다니며 누르기: node ${join(dev, 'scripts', 'gate.mjs')} qa-walk --url <개발 서버> --target . --ledger docs/qa-ledger.json\n` : '')
+      + (app ? `  폰 앱을 가상 폰에서 누르기: node ${join(dev, 'scripts', 'gate.mjs')} qa-phone --app <가상 폰용 빌드.app> --target . --ledger docs/qa-ledger.json\n` : '')
+      + `  손 점검표: node ${join(dev, 'qa', 'sheet.mjs')} new docs/qa/<화면>.md ${app ? '--phone ' : ''}(작은 고침이면 --quick)\n`
       + `아직 만드는 중이거나 띄울 수 없으면 그렇다고 사용자에게 한 줄로 말하고 끝낸다. 이 안내는 한 시간에 한 번만 뜬다. 끄기: design.config.json 에 "qa": false\n`;
     try { appendFileSync(ledger, JSON.stringify({ qaAsked: new Date().toISOString() }) + '\n'); } catch { /* 못 적으면 다시 물을 뿐이다 */ }
   }

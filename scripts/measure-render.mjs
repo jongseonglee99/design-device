@@ -407,6 +407,10 @@ for (const k of ranks) {
     console.log(`\n⚠️  [IA6 진입점] 1순위가 가장 무겁지 않다 — ${k.ratio}배 (필요 1.2배)`);
     console.log(`     ${k.file} — 1순위 ${k.at} 무게 ${k.rankW} · 더 무거운/같은 것 ${k.rival} 무게 ${k.rivalW}`);
     console.log('     → 화면 문서 §4 의 1순위가 렌더에서 이기지 못한다. 크기·굵기·표면으로 진입점을 세운다');
+  } else if (k.status === 'loud') {
+    console.log(`\n⚠️  [IA6 진입점] 1순위만 너무 크지 않은지 봐 주세요 — 다음으로 무거운 글자의 ${k.ratio}배 (3배 넘음, 막지 않는다)`);
+    console.log(`     ${k.file} — 1순위 ${k.at} 무게 ${k.rankW} · 다음 ${k.rival} 무게 ${k.rivalW}`);
+    console.log('     → 과한지는 사람이 정한다. --shots 로 찍은 화면을 사용자에게 함께 보인다. 일부러 크게 쓴 것이면 그대로 둔다');
   } else if (k.status === 'below-fold') {
     console.log(`\n⚠️  [IA6 진입점] 1순위가 첫 화면 밖이다 — top ${k.top}px / 뷰포트 ${k.vh}px`);
     console.log(`     ${k.file} — ${k.at}`);

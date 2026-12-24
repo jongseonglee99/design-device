@@ -616,6 +616,8 @@ export const RANK_AUDIT = () => {
   if (rankW === 0) return { status: 'non-text', at: label(rank) };
   if (!top) return { status: 'ok', rankW };
   const ratio = rankW / top.w;
+  // 너무 클 때도 알린다(승인 #117 A, 2026-12-23). 막지 않는다. 3배는 고른 시안으로 재 본 값이 아니라 어림이다
+  if (ratio > 3) return { status: 'loud', at: label(rank), rankW: +rankW.toFixed(1), rival: label(top.el), rivalW: +top.w.toFixed(1), ratio: +ratio.toFixed(2) };
   return ratio >= 1.2
     ? { status: 'ok', rankW: +rankW.toFixed(1), ratio: +ratio.toFixed(2) }
     : { status: 'flat', at: label(rank), rankW: +rankW.toFixed(1), rival: label(top.el), rivalW: +top.w.toFixed(1), ratio: +ratio.toFixed(2) };

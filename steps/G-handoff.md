@@ -38,7 +38,7 @@
 
    화면을 만드는 마지막 step 에는 QA 도 넣는다(2026-12-23). 구현이 끝나면 QA 까지가 한 일이다. 절차는 `<장치>/qa/QA.md`.
    ```bash
-   node <장치경로>/scripts/gate.mjs qa-walk --url <개발 서버> --target . --ledger docs/qa-ledger.json
+   node <장치경로>/scripts/gate.mjs qa-walk --url <개발 서버> --target . --ledger docs/qa-ledger.json   # 폰 앱이면 qa-phone --app <가상 폰용 빌드.app>
    node <장치경로>/scripts/gate.mjs qa-sheet check docs/qa/<화면>.md --ledger docs/qa-ledger.json
    ```
    화면 문서에는 **뒤로 가기 단추가 어디로 가는지**를 적는다. 첫 화면이 아니면 모두 있어야 하고, 두지 않으면 까닭을 `design.config.json` 의 `qa.noBack` 에 적는다.
