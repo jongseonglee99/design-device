@@ -114,7 +114,7 @@ if (screens.length && !generating && Date.now() - asked > HOUR) {
     qaNote = `[design-device] 화면 코드 ${screens.length}개를 고쳤고 그 뒤로 QA 를 하지 않았다: ${screens.slice(0, 5).map((p) => relative(cwd, p)).join(', ')}${screens.length > 5 ? ` 외 ${screens.length - 5}개` : ''}\n`
       + `구현이 끝났으면 이어서 한다. 절차: ${join(dev, 'qa', 'QA.md')} 를 읽는다.\n`
       + (web ? `  돌아다니며 누르기: node ${join(dev, 'scripts', 'gate.mjs')} qa-walk --url <개발 서버> --target . --ledger docs/qa-ledger.json\n` : '')
-      + (app ? `  폰 앱을 가상 폰에서 누르기: node ${join(dev, 'scripts', 'gate.mjs')} qa-phone --app <가상 폰용 빌드.app> --target . --ledger docs/qa-ledger.json\n` : '')
+      + (app ? `  폰 앱을 가상 폰에서 누르기: node ${join(dev, 'scripts', 'gate.mjs')} qa-phone --app <가상 폰용 빌드.app 또는 .apk> --target . --ledger docs/qa-ledger.json\n` : '')
       + `  손 점검표: node ${join(dev, 'qa', 'sheet.mjs')} new docs/qa/<화면>.md ${app ? '--phone ' : ''}(작은 고침이면 --quick)\n`
       + `아직 만드는 중이거나 띄울 수 없으면 그렇다고 사용자에게 한 줄로 말하고 끝낸다. 이 안내는 한 시간에 한 번만 뜬다. 끄기: design.config.json 에 "qa": false\n`;
     try { appendFileSync(ledger, JSON.stringify({ qaAsked: new Date().toISOString() }) + '\n'); } catch { /* 못 적으면 다시 물을 뿐이다 */ }
