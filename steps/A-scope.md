@@ -110,6 +110,8 @@ node <장치>/scripts/emit-tokens.mjs --detect --target apps/desktop   # 하위 
    |---|---|
    | `mode` | 레포 기본 모드. 경로가 어느 `overrides` 와도 안 맞을 때 쓰인다 |
    | `stack` | 감지 후 **사람이 확정한** 스택. 토큰 출력 형식을 고른다 |
+   | `product` | **실제 제품 코드의 자리와 방식**(`{ "path": "../reel-app", "stack": "vite-react" }`). 이 레포가 시안만 두는 곳이면 꼭 적는다. 시안에 기능을 붙이려 할 때 여기로 안내한다 |
+   | `prototype` | `false` 면 시안에 기능이 붙는지 보지 않는다 |
    | `paths.tokens` | **토큰 정본 파일.** 이후 모든 대비 검사·토큰 출력의 기준 |
    | `paths.guide` · `paths.screens` | 가이드와 화면 문서 위치. 규약 위치와 다르면 여기 적는다 |
    | `paths.render` | **떠 있는 주소.** 검수 모드의 `measure-render --url` 이 쓴다. 빌드 산출물을 `file://` 로 열면 절대 경로 asset 이 실패해 **빈 화면을 「통과」로 보고한다**(실측) |

@@ -1,6 +1,18 @@
 {
-  "description": "디자인 장치 — 편집마다 토큰 대비와 AI 기본값 룩을 검출하고(PostToolUse), 측정하지 않은 디자인 편집으로 턴을 끝내지 않는다(Stop). 둘 다 design.config.json 이 있는 레포에서만 돈다 (D-18).",
+  "description": "디자인 장치. 편집마다 토큰 대비와 AI 기본값 룩을 검출하고(PostToolUse), 측정하지 않은 디자인 편집으로 턴을 끝내지 않는다(Stop). 둘 다 design.config.json 이 있는 레포에서만 돈다 (D-18). 시안 HTML 에 실제 기능을 붙이려 하면 한 번 멈춘다(PreToolUse, D-31. 원장 docs/design-ledger.md 만 있어도 돈다).",
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/proto-guard.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",

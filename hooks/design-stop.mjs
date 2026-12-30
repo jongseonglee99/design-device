@@ -30,10 +30,11 @@
 //     「생성은 자유롭게, 검증은 엄격하게」(#49) 와 반대다. 마지막 편집이 서브에이전트(`agent_id`)이고
 //     서브에이전트·워크플로가 아직 돌고 있으면(`background_tasks`) 미룬다 — 끝난 뒤의 Stop 이 한 번 묻는다.
 
-import { readFileSync, existsSync, appendFileSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync, mkdirSync, statSync } from 'node:fs';
 import { join, dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ledgerFile, insideProject, projectDir, liveReceiptsFor, readReceipts } from './_ledger.mjs';
+import { ledgerFile, insideProject, projectDir, liveReceiptsFor, readReceipts, dataDir, canon } from './_ledger.mjs';
+import { connections, isProto, decided, usedHere, changedSince, before, productLine, CHOICES } from './_proto.mjs';
 
 let payload = {};
 try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { payload = {}; }
@@ -43,9 +44,40 @@ if (payload.stop_hook_active) process.exit(0);
 
 // ④ 원장이 없으면 이 세션에 기록된 편집이 없다.
 const ledger = ledgerFile(payload);
-if (!ledger || !existsSync(ledger)) process.exit(0);
+if (!ledger) process.exit(0);
 
 const cwd = projectDir(payload);
+
+// ⑤ 아직 도는 생성자. 이 값이 없는 Claude Code 에서는 알 수 없으므로 미루지 않는다(예전 동작).
+const generating = (payload.background_tasks ?? [])
+  .some((t) => /subagent|workflow/i.test(t.type ?? '') && !/complet|fail|kill|stop|done/i.test(t.status ?? ''));
+
+// ⑦ **시안에 실제 기능이 붙었나** (D-31). 셸로 고친 것은 편집 훅이 못 보고 원장에도 없다. 그래서 원장이 없어도 여기까지는 온다.
+// 세션이 시작된 뒤 바뀐 시안 가운데 서버와 이어지는 곳이 **는** 것만, 파일마다 한 번 묻는다.
+const protoNote = generating ? '' : protoCheck();
+function protoCheck() {
+  let since; try { const st = statSync(payload.transcript_path); since = st.birthtimeMs || st.ctimeMs; } catch { return ''; }   // 언제 시작했는지 모르면 남의 편집과 가를 수 없다
+  const told = new Set();
+  if (existsSync(ledger)) for (const l of readFileSync(ledger, 'utf8').split('\n')) { try { const e = JSON.parse(l); if (e.protoTold) told.add(e.protoTold); } catch { /* 깨진 줄 */ } }
+  const hits = [];
+  for (const p of changedSince(cwd, since)) {
+    if (told.has(canon(p))) continue;
+    const used = usedHere(p); if (!used) continue;
+    const text = readFileSync(p, 'utf8'), n = connections(text);
+    if (!n || decided(text)) continue;
+    const was = before(p, cwd, since);
+    if (n > was) hits.push({ p, n, was, used });
+  }
+  if (!hits.length) return '';
+  try { mkdirSync(dataDir(), { recursive: true }); for (const h of hits) appendFileSync(ledger, JSON.stringify({ at: new Date().toISOString(), protoTold: canon(h.p) }) + '\n'); } catch { return ''; }
+  return `[design-device] 이 세션 동안 시안 HTML 에 서버와 이어지는 코드가 늘었다:\n${hits.map((h) => `  ${relative(cwd, h.p)} (${h.was}곳에서 ${h.n}곳)`).join('\n')}\n`
+    + `시안은 보고 고르는 용도다. 여기에 기능을 계속 붙이면 나중에 화면 코드를 통째로 다시 짜게 된다.\n${productLine(hits[0].used)}\n\n${CHOICES}\n\n`
+    + `이미 붙인 것을 되돌리라는 뜻이 아니다. 사용자에게 알리고 고르게 한 뒤 끝낸다. 이 안내는 이 세션에서 파일마다 한 번만 뜬다.\n`;
+}
+/** 다른 물을 것이 없을 때의 끝. */
+const finish = (note = '') => { const s = [protoNote, note].filter(Boolean).join('\n'); if (s) { process.stderr.write(s); process.exit(2); } process.exit(0); };
+
+if (!existsSync(ledger)) finish();
 
 const lastEdit = new Map();   // 파일 → 마지막 편집 줄 (누가 썼나)
 for (const l of readFileSync(ledger, 'utf8').split('\n').filter(Boolean)) {
@@ -53,12 +85,9 @@ for (const l of readFileSync(ledger, 'utf8').split('\n').filter(Boolean)) {
 }
 const edited = [...lastEdit.keys()].filter((p) => insideProject(p, payload) && existsSync(p));
 
-// ⑤ 아직 도는 생성자. 이 값이 없는 Claude Code 에서는 알 수 없으므로 미루지 않는다(예전 동작).
-const generating = (payload.background_tasks ?? [])
-  .some((t) => /subagent|workflow/i.test(t.type ?? '') && !/complet|fail|kill|stop|done/i.test(t.status ?? ''));
 const drafting = (p) => generating && Boolean(lastEdit.get(p)?.agent);
 
-if (!edited.length) process.exit(0);
+if (!edited.length) finish();
 
 // ② 옵트인 — `design-check.mjs` 와 **같은 탐색**을 쓴다.
 // 경계 정의가 두 벌이 되면 한쪽이 반드시 먼저 틀린다.
@@ -100,10 +129,12 @@ for (const p of edited) {
 const SCREEN = /\.(tsx|jsx|vue|svelte|astro)$|(Screen|View|Page)\.swift$|_(screen|page|view)\.dart$/i, NOT_SCREEN = /(^|\/)(prototypes|node_modules|tests?|__tests__|e2e|stories|\.storybook|scripts)\/|\.(test|spec|stories)\./i;
 /** 폰 앱의 화면인가. 가장 가까운 package.json 이 react-native 나 expo 를 쓰면 그렇다(웹과 앱이 한 레포에 있어도 갈린다) */
 const isPhone = (p) => { if (/\.(swift|dart)$/i.test(p)) return true; for (let d = dirname(p); d.startsWith(cwd); d = dirname(d)) { const f = join(d, 'package.json'); if (existsSync(f)) { try { const j = JSON.parse(readFileSync(f, 'utf8')), k = { ...j.dependencies, ...j.devDependencies }; return Boolean(k['react-native'] || k.expo); } catch { return false; } } if (d === cwd) break; } return false; };
+/** 사용자가 제품으로 쓰기로 한 HTML 은 화면 코드다. QA 를 받는다(D-31). */
+const isProduct = (p) => isProto(p) && decided(readFileSync(p, 'utf8'))?.use === 'product';
 const HOUR = 60 * 60 * 1000;
 let asked = 0;
 for (const l of readFileSync(ledger, 'utf8').split('\n')) if (l.includes('"qaAsked"')) { try { asked = Math.max(asked, Date.parse(JSON.parse(l).qaAsked) || 0); } catch { /* 깨진 줄 */ } }
-const screens = edited.filter((p) => SCREEN.test(p) && !NOT_SCREEN.test(relative(cwd, p))).filter((p) => { const c = findConfig(p); return c && c.hook !== false && c.qa !== false; });
+const screens = edited.filter((p) => (SCREEN.test(p) && !NOT_SCREEN.test(relative(cwd, p))) || isProduct(p)).filter((p) => { const c = findConfig(p); return c && c.hook !== false && c.qa !== false; });
 let qaNote = '';
 if (screens.length && !generating && Date.now() - asked > HOUR) {
   const last = Math.max(...screens.map((p) => Date.parse(lastEdit.get(p).at) || 0));
@@ -121,7 +152,7 @@ if (screens.length && !generating && Date.now() - asked > HOUR) {
   }
 }
 
-if (!needsReceipt.length) { if (qaNote) { process.stderr.write(qaNote); process.exit(2); } process.exit(0); }
+if (!needsReceipt.length) finish(qaNote);
 
 // ★ **왜 없는지를 파일마다 말한다** (2026-10-12 — control_tower 에서 두 번 「훅이 틀렸다」고 의심받았다).
 // 두 번째는 훅이 맞았다: 08:52 에 잰 뒤 PR 여섯 개·브랜치 전환을 거치며 내용이 바뀌었다.
@@ -159,6 +190,6 @@ process.stderr.write(
   + cmds.map((c) => `  ${c}`).join('\n') + '\n'
   + `  (렌더까지 잴 때: node ${q(GATE)} measure-render <파일>)\n\n`
   + `영수증은 파일이 바뀌면 만료된다 — 재고 나서 고쳤다면 다시 재야 한다.\n`
-  + `이 요구를 끄려면 design.config.json 에 "receipts": false 를 적는다.\n${qaNote ? `\n${qaNote}` : ''}`,
+  + `이 요구를 끄려면 design.config.json 에 "receipts": false 를 적는다.\n${qaNote ? `\n${qaNote}` : ''}${protoNote ? `\n${protoNote}` : ''}`,
 );
 process.exit(2);
