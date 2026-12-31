@@ -61,6 +61,7 @@ import { readdirSync, statSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve, relative, extname, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findChromium } from './_browser.mjs';
+import { PC, phoneApp } from './_view.mjs';
 import { SETTLE_ANIMATIONS, AUDIT, NONTEXT_AUDIT, LAYOUT_AUDIT, FRAME_AUDIT, STRESS_SUBST, STATE_AUDIT, RANK_AUDIT, MARK_MOTION, COUNT_AUDIT, OVERFLOW_AUDIT } from './_audits.mjs';
 
 // ─── 인자 ───────────────────────────────────────────────────────────────────
@@ -114,10 +115,12 @@ function resolveWidths() {
     const m = mins.sort((a, b) => a.w - b.w)[0];
     return { list: [m.w, 1280], from: `Electron minWidth (${m.at})` };
   }
-  return { list: [320, 414], from: '기본값(모바일 웹 가정)' };
+  return { list: [320, 414], from: '기본값(모바일 웹 가정)', pc: !phoneApp(target) };   // pc: 넘침은 좁은 폭에서 재고, 눈으로 볼 스크린숏은 PC 도 찍는다
 }
 const widthsInfo = resolveWidths();
 const widths = widthsInfo.list;
+// 이름은 **파일 이름**에서 — 상대 경로(`../../x.html`)를 쓰면 `._..` 로 시작하는 **숨김 파일**이 된다(섀도 런 실측)
+const shotName = (rel, width) => `${(urlArg ? rel.replace(/^https?:\/\/[^/]+/, '') || 'root' : rel.split(/[\\/]/).pop()).replace(/[^\w가-힣.-]+/g, '_').replace(/^[._]+/, '').slice(-80) || 'page'}@${width}.png`;
 const consumed = new Set([flag('--target'), flag('--widths'), flag('--url'),
   flag('--routes'), flag('--inject')].filter(Boolean));
 // ★ `--url` — **떠 있는 주소를 잰다** (2026-10-12 추가).
@@ -245,6 +248,9 @@ try {
       if (scheme === 'light') ranks.push({ file: rel, ...(await page.evaluate(RANK_AUDIT)) });
       if (scheme === 'light') for (const f of await page.evaluate(FRAME_AUDIT)) frames.push({ ...f, file: rel });
 
+      // 사람은 보드에서 PC 폭을 먼저 본다(2026-12-31). 좁은 폭만 찍으면 사용자가 처음 보는 화면을 장치가 본 적이 없게 된다
+      if (scheme === 'light' && shotsDir && widthsInfo.pc) { const f = join(shotsDir, shotName(rel, PC)); await page.screenshot({ path: f, fullPage: true }); shots.push(f); }
+
       // ㉡ 상태 대비 — 인터랙티브 요소를 직접 누른다.
       const handles = await page.$$('a, button, [role="button"], summary, input, select, textarea, [tabindex]');
       for (const h of handles.slice(0, 40)) {           // 상한 — 큰 페이지에서 시간이 폭발한다
@@ -297,8 +303,7 @@ try {
       for (let k = 0; k < 3; k++) { if (!(await page.evaluate(SETTLE_ANIMATIONS))) break; await page.waitForTimeout(60); }
       for (const f of await page.evaluate(LAYOUT_AUDIT)) results.push({ ...f, file: rel, scheme: 'light', width });
       if (shotsDir) {
-        // 이름은 **파일 이름**에서 — 상대 경로(`../../x.html`)를 쓰면 `._..` 로 시작하는 **숨김 파일**이 된다(섀도 런 실측)
-        const nm = `${(urlArg ? rel.replace(/^https?:\/\/[^/]+/, '') || 'root' : rel.split(/[\\/]/).pop()).replace(/[^\w가-힣.-]+/g, '_').replace(/^[._]+/, '').slice(-80) || 'page'}@${width}.png`;
+        const nm = shotName(rel, width);
         await page.screenshot({ path: join(shotsDir, nm), fullPage: true });
         shots.push(join(shotsDir, nm));
       }

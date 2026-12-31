@@ -18,7 +18,8 @@
 //
 // 사용:
 //   node review-board.mjs add --round <이름> --title "<화면 이름>" <시안.html ...> [--ask "물음1|물음2"] [--note "<한 줄>"]
-//                             [--width 390] [--states empty,error,many] [--no-shuffle] [--base <원본.html>] [--dir prototypes]
+//                             [--first pc|phone] [--width 390] [--states empty,error,many] [--no-shuffle] [--base <원본.html>] [--dir prototypes]
+//   --first: 보드를 열 때 먼저 보이는 폭. 안 주면 PC, design.config.json 의 stack 이 폰 앱이면 휴대폰. 보는 사람이 위 단추로 바꾼다. --width 는 휴대폰 폭의 크기다
 //   --base: 다듬기 라운드의 원본. 맨 앞에 「원본」 으로 놓고 나머지만 섞는다 (steps/C-wireframe.md 다듬기)
 //   node review-board.mjs build [--dir prototypes]     board.json 으로 다시 만든다(시안을 고친 뒤)
 //   node review-board.mjs list  [--dir prototypes]
@@ -27,12 +28,13 @@
 // 종료 코드: 0 = 만듦 · 2 = 사용법 · 1 = 시안 파일 없음이나 폴더 밖
 import { readFileSync, writeFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { resolve, dirname, join, relative, sep } from 'node:path';
+import { PC, phoneApp } from './_view.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
 const has = (k) => argv.includes(k);
-const VALUED = new Set(['--round', '--title', '--ask', '--note', '--width', '--dir', '--states', '--base']);
+const VALUED = new Set(['--round', '--title', '--ask', '--note', '--width', '--first', '--dir', '--states', '--base']);
 const positional = [];
 for (let i = 1; i < argv.length; i++) { if (VALUED.has(argv[i])) i++; else if (!argv[i].startsWith('--')) positional.push(argv[i]); }
 
@@ -45,7 +47,7 @@ const MAX_FILES = 250;        // Artifact 한 번 게시에 255개
 const MAX_TOTAL = 60 * 1024 * 1024;
 
 if (!['add', 'build', 'list'].includes(cmd)) {
-  console.error('사용: node review-board.mjs add --round <이름> --title "<화면>" <시안.html ...> [--ask "물음1|물음2"] [--note ".."] [--width 390] [--states empty,error]\n      node review-board.mjs build | list   [--dir prototypes]');
+  console.error('사용: node review-board.mjs add --round <이름> --title "<화면>" <시안.html ...> [--ask "물음1|물음2"] [--note ".."] [--first pc|phone] [--width 390] [--states empty,error]\n      node review-board.mjs build | list   [--dir prototypes]');
   process.exit(2);
 }
 
@@ -62,6 +64,8 @@ if (cmd === 'add') {
   const id = opt('--round');
   const title = opt('--title');
   if (!id || !title || !positional.length) { console.error('add 에는 --round, --title, 시안 파일이 필요하다'); process.exit(2); }
+  const first = opt('--first');
+  if (first !== undefined && !['pc', 'phone'].includes(first)) { console.error('--first 는 pc 나 phone 이다'); process.exit(2); }
   const base = opt('--base') ? resolve(opt('--base')) : null;
   const files = [...(base ? [base] : []), ...positional.map((f) => resolve(f))];
   const missing = files.filter((f) => !existsSync(f));
@@ -75,6 +79,7 @@ if (cmd === 'add') {
     title,
     asks: (opt('--ask', '') || '').split('|').map((s) => s.trim()).filter(Boolean),
     note: opt('--note', ''),
+    first: first ?? (phoneApp(DIR) ? 'phone' : 'pc'),
     width: +opt('--width', 390) || 390,
     states: (opt('--states', '') || '').split(',').map((s) => s.trim()).filter(Boolean),
     added: new Date().toLocaleDateString('en-CA'),
@@ -213,7 +218,7 @@ function render(rs) {
   <nav class="tabs" id="rounds" aria-label="라운드"></nav>
   <span class="grow"></span>
   <div class="seg" id="widths" aria-label="보는 폭">
-    <button data-w="phone" aria-pressed="true">휴대폰 폭</button><button data-w="wide" aria-pressed="false">넓은 폭</button>
+    <button data-w="pc" aria-pressed="true">PC 폭</button><button data-w="phone" aria-pressed="false">휴대폰 폭</button>
   </div>
 </div></div>
 <main id="main"></main>
@@ -232,7 +237,8 @@ const nm = (d) => d.base ? '원본' : '시안 ' + d.label;
 const ROUNDS = ${payload};
 const $ = (s, el = document) => el.querySelector(s);
 const STATE_NAMES = { '': '정상', empty: '비어 있음', loading: '불러오는 중', error: '오류', partial: '일부', many: '많을 때', alldone: '다 끝냄' };
-let cur = ROUNDS[0].id, mode = 'phone', db = null;
+// 누르기 전에는 라운드마다 정해 둔 폭(처음 값 PC), 한 번 누르면 그 폭으로 계속 본다
+let cur = ROUNDS[0].id, chosen = null, mode = 'pc', db = null;
 const state = {};
 const KEY = 'review-board:' + location.pathname;
 try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -253,7 +259,9 @@ function tabs() {
 function draw() {
   tabs();
   const r = ROUNDS.find((x) => x.id === cur), s = st(cur);
-  const w = mode === 'phone' ? r.width : 1280, h = mode === 'phone' ? 844 : 800;
+  mode = chosen || r.first || 'pc';
+  $('#widths').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.w === mode)));
+  const w = mode === 'phone' ? r.width : ${PC}, h = mode === 'phone' ? 844 : 800;
   const main = $('#main'); main.innerHTML = '';
   const head = document.createElement('section'); head.className = 'head';
   head.innerHTML = '<h2></h2><p class="muted"></p>' + (r.asks.length ? '<ol class="asks"></ol>' : '');
@@ -314,7 +322,7 @@ function solo(label, url, w) {
 $('#soloClose').onclick = () => { $('#solo').removeAttribute('open'); $('#soloFrame').src = 'about:blank'; };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#soloClose').click(); });
 $('#widths').querySelectorAll('button').forEach((b) => { b.onclick = () => {
-  mode = b.dataset.w; $('#widths').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw();
+  chosen = b.dataset.w; draw();
 }; });
 $('#overall').oninput = (e) => { st(cur).overall = e.target.value; save(); };
 const V = { pick: '가장 좋다', ok: '괜찮다', no: '아니다', '': '고르지 않음' };

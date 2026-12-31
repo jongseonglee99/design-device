@@ -18,11 +18,12 @@
 
 ```bash
 node <장치>/scripts/review-board.mjs add --round <라운드 이름> --title "<화면 이름>" prototypes/<시안>.html ... \
-  [--ask "봐 주셨으면 하는 것 1|2"] [--note "<한 줄>"] [--width 390] [--states empty,error,many]
+  [--ask "봐 주셨으면 하는 것 1|2"] [--note "<한 줄>"] [--first pc|phone] [--width 390] [--states empty,error,many]
 ```
 
 - 라운드 이름은 원장 항목과 같게 짓는다(예: `S02-r1`, `S02-합성`).
 - 순서는 도구가 섞는다. 출력의 **제시 순서**(가=..., 나=...)를 원장 「제시 순서」 칸에 그대로 적는다. 보드에는 가, 나, 다 만 보이고 생성 조건은 보이지 않는다.
+- **보드는 PC 폭으로 먼저 열린다**(사용자 2026-12-31). 이벤트와 랜딩도 같다. 휴대폰 폭은 위 단추로 바꿔 본다. 폰 앱만 휴대폰이 먼저다: `design.config.json` 의 `stack` 이 폰 앱이면 저절로 그렇고, 웹과 앱이 한 레포에 있으면 앱 화면 라운드에 `--first phone` 을 준다. 그래서 보이기 전에 PC 스크린숏(`@1280`)을 꼭 열어 본다.
 - `--states` 는 시안이 주소 끝 `?state=` 로 상태를 띄울 수 있을 때만 준다. 카드마다 상태를 바꿔 본다.
 - 시안을 고친 뒤에는 `build` 로 다시 만든다. 라운드 목록은 `list`.
 - 결과물: `prototypes/board.html`(보드), `prototypes/board.json`(라운드 목록), `prototypes/board.files.json`(함께 올릴 파일). 시안이 경로로 부르는 그림, 글꼴, 모듈까지 모아 둔다.
